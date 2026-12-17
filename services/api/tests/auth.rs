@@ -102,7 +102,10 @@ async fn login_wrong_password_is_401_and_does_not_reveal_email() {
     let (_, _, email) = teacher(&env).await;
 
     let (s1, _, wrong_password) = login(&env, &email, "salah-total").await;
-    let (s2, _, unknown_email) = login(&env, "tidak.ada@sekolah.test", PASSWORD).await;
+    // A fresh address per run: the login limiter counts failures per email
+    // in Redis across test runs.
+    let unknown = format!("tidak.ada.{}@sekolah.test", Uuid::new_v4().simple());
+    let (s2, _, unknown_email) = login(&env, &unknown, PASSWORD).await;
 
     assert_eq!(
         (s1, s2),
