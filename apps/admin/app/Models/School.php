@@ -23,4 +23,46 @@ class School extends Model
     {
         return $this->hasMany(SchoolMembership::class);
     }
+
+    /** @return HasMany<AcademicYear, $this> */
+    public function academicYears(): HasMany
+    {
+        return $this->hasMany(AcademicYear::class);
+    }
+
+    /** @return HasMany<Term, $this> */
+    public function terms(): HasMany
+    {
+        return $this->hasMany(Term::class);
+    }
+
+    /** @return HasMany<SchoolClass, $this> */
+    public function classes(): HasMany
+    {
+        return $this->hasMany(SchoolClass::class);
+    }
+
+    /** @return HasMany<ClassEnrollment, $this> */
+    public function classEnrollments(): HasMany
+    {
+        return $this->hasMany(ClassEnrollment::class);
+    }
+
+    /** @return HasMany<Subject, $this> */
+    public function subjects(): HasMany
+    {
+        return $this->hasMany(Subject::class);
+    }
+
+    /** @return HasMany<ClassSubject, $this> */
+    public function classSubjects(): HasMany
+    {
+        return $this->hasMany(ClassSubject::class);
+    }
+
+    /** @return HasMany<Schedule, $this> */
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(Schedule::class);
+    }
 }
