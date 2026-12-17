@@ -100,3 +100,14 @@ lint:
 # Regenerate contracts/openapi.json from the Rust API
 gen-api:
     cd services && cargo run -q -p api --bin export-openapi > ../contracts/openapi.json
+
+# Seed the load-test school (local/staging only): just seed-load <password> [slug]
+seed-load password slug="uji-beban":
+    {{compose}} exec admin php artisan edutracer:seed-load --slug={{slug}} --password={{password}}
+
+# k6 morning-peak scenario against a running API (never production):
+# just load-test <password> [base-url] [slug]
+load-test password base="http://host.docker.internal:8100" slug="uji-beban":
+    docker run --rm -i -v "$PWD/loadtest:/scripts:ro" \
+      -e BASE_URL={{base}} -e SLUG={{slug}} -e PASSWORD={{password}} \
+      grafana/k6 run /scripts/pagi.js

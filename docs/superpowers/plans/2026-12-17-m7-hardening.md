@@ -98,7 +98,7 @@ Real FCM sender and Firebase app config; production S3 and bucket lifecycle poli
 
 **Files:** `apps/admin/app/Console/Commands/SeedLoadTest.php` (+ Pest test), `loadtest/pagi.js`, `loadtest/README` section in the main README, `justfile` (`load-test`).
 
-- [ ] Seeder test (counts, idempotent per slug, refuses to run in production) → k6 script → run once against a throwaway database → record results in Implementation notes → commit `test(load): k6 morning attendance scenario`.
+- [x] Seeder test (counts, idempotent per slug, refuses to run in production) → k6 script → run once against a throwaway database → record results in Implementation notes → commit `test(load): k6 morning attendance scenario`.
 
 ### Task 8: Docs, security review, E2E, push
 
@@ -108,4 +108,10 @@ Real FCM sender and Firebase app config; production S3 and bucket lifecycle poli
 
 ## Implementation notes
 
-(filled in while implementing)
+- Task 1: `storage_deletions.run_after` uses microsecond precision (`timestampTz(…, 6)`); with Laravel's default precision 0 a fresh row's default was rounded up to the next second and hidden from `run_after <= now()` for up to half a second (found by the worker test).
+- Task 2: maintenance tests run steps against the whole test database, so they assert only on their own rows and the lock test uses batch 0 (no rows touched).
+- Task 3: reminders are one test (not two) because a concurrent `send_due` in the same binary could skip-lock the other test's rows. Students without a submission and their active guardians (active parent membership) get `assignment.due_soon` with `assignment_id`, `due_at`, `student_id`; an assignment everyone submitted is marked without notifications. The API clears `reminded_at` only when `due_at` actually changes.
+- Task 4: the cached value is the slot list after the visibility check; keys `class:{id}`, `teacher:{user}:{year}`, `student:{student}:{year}` (a parent's request for a child shares the child's key). Redis calls time out after 250 ms and fall back to the database.
+- Task 5: the limiter is a `route_layer` on `/v1` that reads the matched route template and the bearer token's subject (invalid/missing tokens pass through to the handler's 401). Groups: `POST /v1/uploads`, `POST /v1/leave-requests`, non-GET `/v1/assignments*`, `/v1/submissions*`, `/v1/grade-items*`; limits via `WRITE_LIMIT_UPLOADS`, `WRITE_LIMIT_LEAVE_REQUESTS`, `WRITE_LIMIT_COURSEWORK`, `WRITE_LIMIT_WINDOW_SECS`. `Cache-Control: no-store` is set by an outer middleware on every `/v1` path (also unknown ones). `/metrics` also reports the DB pool (`open`/`idle`). New problem type `payload-too-large` (413).
+- Task 6: the admin middleware is global (`$middleware->append`), so Filament panels, Livewire updates and `/up` all carry the headers. HSTS depends on `Request::isSecure()`; behind a TLS-terminating proxy, trusted proxies must be configured in deployment.
+- Task 7: run once (2026-12-17) against a throwaway database (`edutracer_load`, seeded with a generated password) and the **debug** build of the API (release builds are not run on this machine), Redis db 13, k6 from `grafana/k6`: 630 VUs at peak, 38,523 requests in 2 min 27 s (262 req/s), 0 failed requests, 100 % checks, p95 reads 5.2 ms, p95 writes 13.1 ms, max 421 ms (logins in `setup`). A shorter rerun after renaming checks gave p95 5.7 ms / 12.0 ms. `/metrics` showed route templates only (17,751 `GET /v1/schedule`, 526 `PUT /v1/attendance/sessions/{id}/records`). Afterwards the API was stopped, its Redis keys deleted, the database dropped and the temporary files removed.

@@ -228,3 +228,16 @@ Semua layar mobile (login, pilih sekolah, beranda, jadwal, presensi, tugas,
 nilai, rapot, tautkan anak, surat izin, pengumuman) diuji pada ponsel kecil 320x568, ponsel berponi 390x844 (tegak
 dan mendatar), tablet 1024x768 dan skala teks 2.0; layar nilai dan rapot
 memakai dua kolom mulai lebar 700 px.
+
+## Uji beban
+
+Skenario k6 `loadtest/pagi.js` meniru jam sibuk pagi satu sekolah: 30 guru membuka sesi presensi dan menyimpan daftar hadir, sementara 300 siswa dan 300 orang tua membaca jadwal, presensi dan notifikasi (naik bertahap selama 2 menit). Ambang: p95 baca < 300 ms, p95 tulis < 500 ms, error < 1 %.
+
+```sh
+just seed-load '<kata-sandi>'                 # sekolah uji-beban (bukan production)
+just load-test '<kata-sandi>'                 # API di http://host.docker.internal:8100
+just load-test '<kata-sandi>' http://host.docker.internal:58200 uji-beban
+```
+
+Seeder `php artisan edutracer:seed-load` membuat 30 kelas × 10 siswa, satu guru per kelas, satu orang tua per siswa dan jadwal hari ini; akun `guru{n}@{slug}.test`, `siswa{n}@{slug}.test`, `ortu{n}@{slug}.test` memakai kata sandi dari baris perintah (tidak disimpan di repo). Perintah ini menolak berjalan di production dan aman dijalankan ulang untuk slug yang sama. Jangan arahkan k6 ke production.
+
