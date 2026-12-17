@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/assignments/presentation/assignment_detail_page.dart';
+import '../features/assignments/presentation/assignment_form_page.dart';
+import '../features/assignments/presentation/assignments_page.dart';
+import '../features/assignments/presentation/submission_form_page.dart';
+import '../features/assignments/presentation/submissions_page.dart';
 import '../features/attendance/presentation/my_attendance_page.dart';
 import '../features/attendance/presentation/scan_page.dart';
 import '../features/attendance/presentation/session_page.dart';
@@ -25,6 +30,16 @@ abstract final class Routes {
   static const attendanceSessionPattern = '/presensi/sesi/:id';
   static const myAttendance = '/kehadiran';
   static const notifications = '/notifikasi';
+  static const assignmentsPattern = '/tugas/peran/:role';
+  static const assignmentNew = '/tugas/baru';
+  static const assignmentPattern = '/tugas/:id';
+
+  /// Assignment list as [role] (teacher or student).
+  static String assignments(SchoolRole role) => '/tugas/peran/${role.wire}';
+  static String assignment(String id) => '/tugas/$id';
+  static String assignmentEdit(String id) => '/tugas/$id/ubah';
+  static String assignmentSubmit(String id) => '/tugas/$id/kumpul';
+  static String assignmentSubmissions(String id) => '/tugas/$id/pengumpulan';
 
   /// Roster of one attendance session.
   static String attendanceSession(String id) => '/presensi/sesi/$id';
@@ -89,6 +104,42 @@ GoRouter buildRouter(AuthCubit auth) => GoRouter(
     GoRoute(
       path: Routes.notifications,
       builder: (_, _) => const NotificationsPage(),
+    ),
+    GoRoute(
+      path: Routes.assignmentsPattern,
+      redirect: (_, state) =>
+          scheduleRoleFrom(state.pathParameters['role']) == null
+          ? Routes.home
+          : null,
+      builder: (_, state) => AssignmentsPage(
+        role: scheduleRoleFrom(state.pathParameters['role'])!,
+      ),
+    ),
+    GoRoute(
+      path: Routes.assignmentNew,
+      builder: (_, _) => const AssignmentFormPage(),
+    ),
+    GoRoute(
+      path: Routes.assignmentPattern,
+      builder: (_, state) =>
+          AssignmentDetailPage(id: state.pathParameters['id']!),
+      routes: [
+        GoRoute(
+          path: 'ubah',
+          builder: (_, state) =>
+              AssignmentFormPage(id: state.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: 'kumpul',
+          builder: (_, state) =>
+              SubmissionFormPage(id: state.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: 'pengumpulan',
+          builder: (_, state) =>
+              SubmissionsPage(id: state.pathParameters['id']!),
+        ),
+      ],
     ),
   ],
 );

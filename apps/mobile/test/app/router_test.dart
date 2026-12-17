@@ -1,5 +1,10 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:edutracer/app/router.dart';
+import 'package:edutracer/features/assignments/data/assignment_models.dart';
+import 'package:edutracer/features/assignments/data/assignments_api.dart';
+import 'package:edutracer/features/assignments/presentation/assignment_detail_page.dart';
+import 'package:edutracer/features/assignments/presentation/assignments_page.dart';
+import 'package:edutracer/features/assignments/presentation/submissions_page.dart';
 import 'package:edutracer/features/attendance/data/attendance_api.dart';
 import 'package:edutracer/features/attendance/data/attendance_models.dart';
 import 'package:edutracer/features/attendance/presentation/session_page.dart';
@@ -20,6 +25,8 @@ class _MockAuth extends MockCubit<AuthState> implements AuthCubit {}
 class _MockScheduleApi extends Mock implements ScheduleApi {}
 
 class _MockAttendanceApi extends Mock implements AttendanceApi {}
+
+class _MockAssignmentsApi extends Mock implements AssignmentsApi {}
 
 class _MockNotifications extends MockCubit<NotificationsState>
     implements NotificationsCubit {}
@@ -105,11 +112,19 @@ void main() {
       ),
     );
 
+    final assignments = _MockAssignmentsApi();
+    when(() => assignments.list())
+        .thenAnswer((_) async => const AssignmentPage([], null));
+    when(() => assignments.detail('t1'))
+        .thenThrow(const AssignmentException(AssignmentFailure.notFound));
+    when(() => assignments.submissions('t1')).thenAnswer((_) async => []);
+
     await tester.pumpWidget(
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<ScheduleApi>.value(value: api),
           RepositoryProvider<AttendanceApi>.value(value: attendance),
+          RepositoryProvider<AssignmentsApi>.value(value: assignments),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -138,5 +153,22 @@ void main() {
     router.go(Routes.notifications);
     await tester.pumpAndSettle();
     expect(find.byType(NotificationsPage), findsOneWidget);
+
+    router.go(Routes.assignments(SchoolRole.teacher));
+    await tester.pumpAndSettle();
+    expect(find.byType(AssignmentsPage), findsOneWidget);
+    expect(Routes.assignments(SchoolRole.student), '/tugas/peran/student');
+
+    router.go(Routes.assignment('t1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AssignmentDetailPage), findsOneWidget);
+
+    router.go(Routes.assignmentSubmissions('t1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SubmissionsPage), findsOneWidget);
+
+    router.go('/tugas/peran/parent');
+    await tester.pumpAndSettle();
+    expect(find.byType(AssignmentsPage), findsNothing);
   });
 }

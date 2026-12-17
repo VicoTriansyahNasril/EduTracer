@@ -99,18 +99,19 @@ class _RoleHome extends StatelessWidget {
       SchoolRole.teacher => (
         'Beranda Guru',
         Icons.co_present_outlined,
-        'Mulai presensi dengan mengetuk mapel di Jadwal mengajar.',
+        'Mulai presensi dengan mengetuk mapel di Jadwal mengajar. Buat dan '
+            'nilai tugas di menu Tugas.',
       ),
       SchoolRole.parent => (
         'Beranda Orang Tua',
         Icons.family_restroom_outlined,
-        'Jadwal, perkembangan dan kehadiran anak akan tampil di sini '
+        'Jadwal, tugas, perkembangan dan kehadiran anak akan tampil di sini '
             'setelah sekolah menautkan akun Anda dengan akun anak.',
       ),
       SchoolRole.student => (
         'Beranda Siswa',
         Icons.backpack_outlined,
-        'Tugas dan nilai akan tampil di sini.',
+        'Lihat dan kumpulkan tugas di menu Tugas saya.',
       ),
       SchoolRole.schoolAdmin => (
         'Beranda Admin Sekolah',
@@ -135,7 +136,21 @@ class _RoleHome extends StatelessWidget {
             label: Text(label),
           ),
         ],
+        if (role == SchoolRole.teacher) ...[
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: () => context.push(Routes.assignments(role)),
+            icon: const Icon(Icons.assignment_outlined),
+            label: const Text('Tugas'),
+          ),
+        ],
         if (role == SchoolRole.student) ...[
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: () => context.push(Routes.assignments(role)),
+            icon: const Icon(Icons.assignment_outlined),
+            label: const Text('Tugas saya'),
+          ),
           const SizedBox(height: 12),
           FilledButton.tonalIcon(
             onPressed: () => context.push(Routes.attendanceScan),

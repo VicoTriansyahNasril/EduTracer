@@ -160,6 +160,22 @@ void main() {
     expect(find.text('Kehadiran saya'), findsOneWidget);
   });
 
+  for (final (role, label) in [
+    (SchoolRole.teacher, 'Tugas'),
+    (SchoolRole.student, 'Tugas saya'),
+  ]) {
+    testWidgets('$role home links to assignments', (tester) async {
+      await pump(tester, _me([role]));
+      expect(find.text(label), findsOneWidget);
+    });
+  }
+
+  testWidgets('parent home has no assignment entry yet', (tester) async {
+    await pump(tester, _me([SchoolRole.parent]));
+    expect(find.text('Tugas'), findsNothing);
+    expect(find.text('Tugas saya'), findsNothing);
+  });
+
   testWidgets('teacher home has no scan button', (tester) async {
     await pump(tester, _me([SchoolRole.teacher]));
     expect(find.text('Pindai QR presensi'), findsNothing);

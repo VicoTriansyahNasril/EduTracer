@@ -27,6 +27,11 @@ const devices = [
   ),
   TestDevice('tablet', Size(1024, 768)),
   TestDevice('large text', Size(360, 740), textScale: 2.0),
+  TestDevice(
+    'landscape phone',
+    Size(844, 390),
+    padding: EdgeInsets.only(left: 47, right: 47, bottom: 21),
+  ),
 ];
 
 /// Sets the surface size, safe-area padding and text scale of the test view
@@ -49,4 +54,46 @@ void useDevice(WidgetTester tester, TestDevice device) {
 /// Fails if a layout overflow (or any other exception) was reported.
 void expectNoOverflow(WidgetTester tester) {
   expect(tester.takeException(), isNull);
+}
+
+/// The bottom edge of [finder] is above the home indicator / nav bar.
+void expectAboveHomeIndicator(
+  WidgetTester tester,
+  Finder finder,
+  TestDevice device,
+) {
+  expect(
+    tester.getRect(finder).bottom,
+    lessThanOrEqualTo(device.size.height - device.padding.bottom),
+    reason: '${device.name}: bottom action under the home indicator',
+  );
+}
+
+/// [finder] lies inside the safe area (notch, home indicator, side insets).
+void expectInsideSafeArea(
+  WidgetTester tester,
+  Finder finder,
+  TestDevice device,
+) {
+  final r = tester.getRect(finder);
+  final p = device.padding;
+  final reason = '${device.name}: outside the safe area ($r)';
+  expect(r.top, greaterThanOrEqualTo(p.top), reason: reason);
+  expect(r.left, greaterThanOrEqualTo(p.left), reason: reason);
+  expect(
+    r.right,
+    lessThanOrEqualTo(device.size.width - p.right),
+    reason: reason,
+  );
+  expect(
+    r.bottom,
+    lessThanOrEqualTo(device.size.height - p.bottom),
+    reason: reason,
+  );
+}
+
+/// Simulates an open software keyboard of [height] logical pixels.
+void withKeyboard(WidgetTester tester, {double height = 300}) {
+  tester.view.viewInsets = FakeViewPadding(bottom: height);
+  addTearDown(tester.view.resetViewInsets);
 }

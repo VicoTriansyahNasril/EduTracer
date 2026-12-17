@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,8 @@ import '../core/network/api_client.dart';
 import '../core/config/env.dart';
 import '../core/network/auth_interceptor.dart';
 import '../core/realtime/realtime_client.dart';
+import '../features/assignments/data/assignments_api.dart';
+import '../features/assignments/data/file_transfer.dart';
 import '../features/attendance/data/attendance_api.dart';
 import '../features/auth/data/auth_api.dart';
 import '../features/auth/data/token_store.dart';
@@ -46,6 +50,19 @@ class _EduTracerAppState extends State<EduTracerApp> {
     ..check();
   late final ScheduleApi _scheduleApi = ScheduleApi(widget.api.dio);
   late final AttendanceApi _attendanceApi = AttendanceApi(widget.api.dio);
+  late final AssignmentsApi _assignmentsApi = AssignmentsApi(widget.api.dio);
+
+  /// Presigned object-storage requests: no base URL, no auth interceptor.
+  late final FileTransfer _files = FileTransfer(
+    _assignmentsApi,
+    Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 10),
+        sendTimeout: const Duration(minutes: 2),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    ),
+  );
   late final NotificationsApi _notificationsApi = NotificationsApi(
     widget.api.dio,
   );
@@ -120,6 +137,8 @@ class _EduTracerAppState extends State<EduTracerApp> {
       providers: [
         RepositoryProvider.value(value: _scheduleApi),
         RepositoryProvider.value(value: _attendanceApi),
+        RepositoryProvider.value(value: _assignmentsApi),
+        RepositoryProvider.value(value: _files),
         RepositoryProvider.value(value: _notificationsApi),
         RepositoryProvider<RealtimeClient?>.value(value: _realtime),
       ],
