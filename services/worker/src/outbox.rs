@@ -1,9 +1,12 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
 use domain::{OutboxStatus, job_kind};
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
+
+use crate::push::{self, PushSender};
 
 /// A claimed job.
 #[derive(Debug, FromRow)]
@@ -103,10 +106,18 @@ pub fn backoff(attempt: i32) -> Duration {
     Duration::from_secs((1u64 << exp).min(3600))
 }
 
-/// Routes a job to its handler. Handlers for real kinds arrive with their milestones.
-pub async fn handle(job: &Job) -> Outcome {
+/// What job handlers need: the database (owner role) and the push sender.
+#[derive(Clone)]
+pub struct Ctx {
+    pub db: PgPool,
+    pub push: Arc<dyn PushSender>,
+}
+
+/// Routes a job to its handler.
+pub async fn handle(ctx: &Ctx, job: &Job) -> Outcome {
     match job.kind.as_str() {
         job_kind::NOOP => Outcome::Done,
+        job_kind::PUSH_NOTIFY => push::deliver(&ctx.db, ctx.push.as_ref(), &job.payload).await,
         other => Outcome::Dead(format!("no handler for job kind `{other}`")),
     }
 }

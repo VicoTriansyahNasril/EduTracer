@@ -1,16 +1,31 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 use sqlx::PgPool;
 use sqlx::postgres::{PgListener, PgPoolOptions};
 use tracing_subscriber::EnvFilter;
-use worker::outbox;
+use worker::outbox::{self, Ctx};
+use worker::push::{LogSender, PushSender};
 
 struct Config {
     database_url: String,
     batch_size: i64,
     poll_interval: Duration,
     stale_after: Duration,
+    push: Arc<dyn PushSender>,
+}
+
+/// `PUSH_PROVIDER=log` (default) or `fcm` (needs credentials; not implemented yet).
+fn push_sender() -> Result<Arc<dyn PushSender>> {
+    match std::env::var("PUSH_PROVIDER").as_deref().unwrap_or("log") {
+        "log" | "" => Ok(Arc::new(LogSender)),
+        "fcm" => anyhow::bail!(
+            "PUSH_PROVIDER=fcm is not implemented yet: it needs FCM_PROJECT_ID and \
+             GOOGLE_APPLICATION_CREDENTIALS (Firebase service account JSON); use PUSH_PROVIDER=log"
+        ),
+        other => anyhow::bail!("unknown PUSH_PROVIDER `{other}` (expected `log` or `fcm`)"),
+    }
 }
 
 impl Config {
@@ -26,6 +41,7 @@ impl Config {
             batch_size: num("WORKER_BATCH_SIZE", 20)? as i64,
             poll_interval: Duration::from_secs(num("WORKER_POLL_SECS", 5)?),
             stale_after: Duration::from_secs(num("WORKER_STALE_SECS", 600)?),
+            push: push_sender()?,
         })
     }
 }
@@ -47,8 +63,12 @@ async fn main() -> Result<()> {
         .context("invalid DATABASE_URL")?;
 
     tracing::info!("edutracer worker started");
+    let ctx = Ctx {
+        db: db.clone(),
+        push: config.push.clone(),
+    };
     tokio::select! {
-        res = run(&db, &config) => res?,
+        res = run(&ctx, &config) => res?,
         () = shutdown_signal() => tracing::info!("shutdown signal received"),
     }
     db.close().await;
@@ -58,7 +78,8 @@ async fn main() -> Result<()> {
 
 /// Main loop: wake on NOTIFY or every poll interval, drain due jobs.
 /// Database errors are logged and retried; the loop never exits on its own.
-async fn run(db: &PgPool, config: &Config) -> Result<()> {
+async fn run(ctx: &Ctx, config: &Config) -> Result<()> {
+    let db = &ctx.db;
     let mut listener: Option<PgListener> = None;
     loop {
         if listener.is_none() {
@@ -70,7 +91,7 @@ async fn run(db: &PgPool, config: &Config) -> Result<()> {
             Ok(_) => {}
             Err(err) => tracing::warn!(error = %err, "reclaim failed"),
         }
-        drain(db, config.batch_size).await;
+        drain(ctx, config.batch_size).await;
 
         // Sleep until a NOTIFY arrives or the poll interval passes.
         if let Some(l) = listener.as_mut() {
@@ -101,7 +122,8 @@ async fn connect_listener(db: &PgPool) -> Option<PgListener> {
     }
 }
 
-async fn drain(db: &PgPool, batch_size: i64) {
+async fn drain(ctx: &Ctx, batch_size: i64) {
+    let db = &ctx.db;
     loop {
         let jobs = match outbox::claim(db, batch_size).await {
             Ok(jobs) => jobs,
@@ -114,7 +136,7 @@ async fn drain(db: &PgPool, batch_size: i64) {
             return;
         }
         for job in &jobs {
-            let outcome = outbox::handle(job).await;
+            let outcome = outbox::handle(ctx, job).await;
             tracing::info!(job_id = %job.id, kind = %job.kind, attempt = job.attempts, ?outcome, "job handled");
             if let Err(err) = outbox::finish(db, job, &outcome).await {
                 tracing::error!(job_id = %job.id, error = %err, "cannot persist job outcome");

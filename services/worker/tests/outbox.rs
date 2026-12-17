@@ -4,7 +4,10 @@
 
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{Executor, PgPool};
-use worker::outbox::{self, Outcome};
+use std::sync::Arc;
+
+use worker::outbox::{self, Ctx, Outcome};
+use worker::push::LogSender;
 
 async fn isolated_pool() -> Option<PgPool> {
     let url = std::env::var("TEST_DATABASE_URL").ok()?;
@@ -49,6 +52,13 @@ async fn isolated_pool() -> Option<PgPool> {
     Some(pool)
 }
 
+fn ctx(db: &PgPool) -> Ctx {
+    Ctx {
+        db: db.clone(),
+        push: Arc::new(LogSender),
+    }
+}
+
 #[tokio::test]
 async fn claims_due_jobs_once_and_marks_them_done() {
     let Some(db) = isolated_pool().await else {
@@ -74,7 +84,7 @@ async fn claims_due_jobs_once_and_marks_them_done() {
     );
 
     for job in &jobs {
-        let outcome = outbox::handle(job).await;
+        let outcome = outbox::handle(&ctx(&db), job).await;
         assert_eq!(outcome, Outcome::Done);
         outbox::finish(&db, job, &outcome).await.unwrap();
     }
@@ -100,7 +110,7 @@ async fn unknown_kinds_go_dead_and_retries_back_off() {
         let outcome = if job.kind == "flaky" {
             Outcome::Retry("temporary".into())
         } else {
-            outbox::handle(job).await
+            outbox::handle(&ctx(&db), job).await
         };
         outbox::finish(&db, job, &outcome).await.unwrap();
     }
