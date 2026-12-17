@@ -156,10 +156,16 @@ class _ServerStatus extends StatelessWidget {
           style: style,
           textAlign: TextAlign.center,
         ),
-        HealthOffline() => Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        // Wraps onto two lines on narrow screens and large text.
+        HealthOffline() => Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text('Server tidak dapat dihubungi', style: style),
+            Text(
+              'Server tidak dapat dihubungi',
+              style: style,
+              textAlign: TextAlign.center,
+            ),
             TextButton(
               onPressed: () => context.read<HealthCubit>().check(),
               child: const Text('Coba lagi'),

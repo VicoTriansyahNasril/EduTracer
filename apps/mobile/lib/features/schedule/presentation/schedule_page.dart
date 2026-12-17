@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/ui/responsive.dart';
 import '../../attendance/presentation/open_session_sheet.dart';
 import '../../auth/data/auth_models.dart';
 import '../data/schedule_api.dart';
@@ -28,23 +29,27 @@ class SchedulePage extends StatelessWidget {
           ScheduleCubit(context.read<ScheduleApi>(), role)..load(),
       child: Scaffold(
         appBar: AppBar(title: Text(titleFor(role))),
-        body: BlocBuilder<ScheduleCubit, ScheduleState>(
-          builder: (context, state) => switch (state) {
-            ScheduleLoading() => const Center(
-              child: CircularProgressIndicator(),
-            ),
-            ScheduleError(:final failure) => _ErrorView(failure: failure),
-            ScheduleLoaded(:final schedule) when !schedule.hasActiveYear =>
-              const _Message(
-                icon: Icons.event_busy_outlined,
-                text: 'Belum ada tahun ajaran aktif',
+        // SafeArea + max width: tabs and slots stay clear of notches, side
+        // insets (landscape) and the home indicator.
+        body: ResponsiveBody(
+          child: BlocBuilder<ScheduleCubit, ScheduleState>(
+            builder: (context, state) => switch (state) {
+              ScheduleLoading() => const Center(
+                child: CircularProgressIndicator(),
               ),
-            ScheduleLoaded(:final schedule) => _WeekView(
-              schedule: schedule,
-              role: role,
-              today: today ?? Weekday.of(DateTime.now()),
-            ),
-          },
+              ScheduleError(:final failure) => _ErrorView(failure: failure),
+              ScheduleLoaded(:final schedule) when !schedule.hasActiveYear =>
+                const _Message(
+                  icon: Icons.event_busy_outlined,
+                  text: 'Belum ada tahun ajaran aktif',
+                ),
+              ScheduleLoaded(:final schedule) => _WeekView(
+                schedule: schedule,
+                role: role,
+                today: today ?? Weekday.of(DateTime.now()),
+              ),
+            },
+          ),
         ),
       ),
     );
@@ -172,7 +177,7 @@ class _ErrorView extends StatelessWidget {
       ScheduleFailure.unknown => 'Terjadi kesalahan. Coba lagi nanti.',
     };
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -200,13 +205,20 @@ class _Message extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: theme.colorScheme.outline),
-          const SizedBox(height: 8),
-          Text(text, style: theme.textTheme.titleMedium),
-        ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: theme.colorScheme.outline),
+            const SizedBox(height: 8),
+            Text(
+              text,
+              style: theme.textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../core/ui/responsive.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/presentation/auth_cubit.dart';
 import '../../auth/presentation/role_labels.dart';
@@ -59,22 +60,28 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (roles.length > 1) ...[
-            SegmentedButton<SchoolRole>(
-              segments: [
-                for (final r in roles)
-                  ButtonSegment(value: r, label: Text(r.label)),
-              ],
-              selected: {?role},
-              onSelectionChanged: (s) => setState(() => _selected = s.first),
-            ),
-            const SizedBox(height: 24),
+      body: ResponsiveBody(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (roles.length > 1) ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<SchoolRole>(
+                  segments: [
+                    for (final r in roles)
+                      ButtonSegment(value: r, label: Text(r.label)),
+                  ],
+                  selected: {?role},
+                  onSelectionChanged: (s) =>
+                      setState(() => _selected = s.first),
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+            if (role != null) _RoleHome(role: role, name: me.name),
           ],
-          if (role != null) _RoleHome(role: role, name: me.name),
-        ],
+        ),
       ),
     );
   }
