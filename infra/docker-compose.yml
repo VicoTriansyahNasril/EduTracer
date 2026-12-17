@@ -114,6 +114,14 @@ services:
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       PROXY_HOPS: ${PROXY_HOPS:-0}
       ATTENDANCE_LATE_MINUTES: ${ATTENDANCE_LATE_MINUTES:-15}
+      # Presigned URLs are opened by clients, so this is the endpoint they can reach
+      # (the API never calls S3 itself). Create the bucket once with `just s3-bucket`.
+      S3_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9100}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-edutracer}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-edutracer}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-20971520}
       API_ADDR: 0.0.0.0:8100
       RUST_LOG: info,api=debug,tower_http=info
     ports: ["127.0.0.1:8100:8100"]

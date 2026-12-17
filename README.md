@@ -125,3 +125,35 @@ Push notification: worker memakai `PUSH_PROVIDER=log` (bawaan; hanya
 mencatat ke log). Pengiriman FCM sungguhan menunggu project Firebase
 (`FCM_PROJECT_ID`, service account lewat `GOOGLE_APPLICATION_CREDENTIALS`,
 dan konfigurasi Firebase di aplikasi).
+
+## Tugas
+
+Guru membuka **Tugas** dari beranda, memilih mata pelajaran yang diampu,
+lalu membuat tugas dengan tenggat, nilai maksimal dan lampiran (PDF,
+dokumen Office, gambar, teks, ZIP; maks. `UPLOAD_MAX_BYTES`, bawaan 20 MB).
+Siswa melihat tugasnya di **Tugas saya**, mengunduh lampiran, dan
+mengumpulkan jawaban berupa catatan dan/atau file. Pengumpulan boleh diulang
+sampai dinilai; setelah tenggat ditandai **Terlambat** (atau ditolak jika
+guru mematikan "boleh terlambat"). Guru melihat daftar pengumpulan per siswa
+dan memberi nilai (bilangan bulat 0 sampai nilai maksimal) serta umpan balik.
+Siswa mendapat notifikasi saat ada tugas baru dan saat tugas dinilai.
+Admin sekolah melihat **Tugas** dan pengumpulannya di panel `/admin`
+(hanya baca). Akses orang tua menyusul bersama tautan orang tua–anak.
+
+File tidak melewati API: aplikasi meminta URL unggah bertanda tangan
+(`POST /v1/uploads`), mengunggah langsung ke S3, lalu melampirkan id file ke
+tugas atau pengumpulan. Unduhan memakai URL bertanda tangan
+(`GET /v1/attachments/{id}/download`). Lokal memakai RustFS: isi
+`S3_SECRET_KEY` di `.env`, jalankan `just s3-bucket` sekali. Tanpa
+`S3_ENDPOINT` fitur lampiran menjawab `503 storage-not-configured`.
+Aplikasi di emulator/perangkat butuh `S3_PUBLIC_ENDPOINT` yang bisa
+dijangkau perangkat (bawaan `http://localhost:9100`).
+
+Endpoint: `GET /v1/me/class-subjects`, `GET|POST /v1/assignments`,
+`GET|PUT|DELETE /v1/assignments/{id}`, `PUT /v1/assignments/{id}/submission`,
+`GET /v1/assignments/{id}/submissions`, `GET /v1/submissions/{id}`,
+`PUT /v1/submissions/{id}/grade`. Rincian di `contracts/openapi.json`.
+
+Semua layar mobile (login, pilih sekolah, beranda, jadwal, presensi, tugas)
+diuji pada ponsel kecil 320x568, ponsel berponi 390x844 (tegak dan
+mendatar), tablet 1024x768 dan skala teks 2.0.

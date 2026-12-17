@@ -40,6 +40,12 @@ dev-admin:
 dev-mobile *args:
     cd apps/mobile && flutter run --dart-define=API_BASE_URL=${API_BASE_URL:-http://localhost:8100} {{args}}
 
+# Create the attachments bucket in the local S3 (RustFS) once (needs `just up`)
+s3-bucket:
+    curl -fsS -X PUT --aws-sigv4 "aws:amz:${S3_REGION:-us-east-1}:s3" \
+      --user "${S3_ACCESS_KEY:-edutracer}:${S3_SECRET_KEY}" \
+      "${S3_PUBLIC_ENDPOINT:-http://localhost:9100}/${S3_BUCKET:-edutracer}" && echo "bucket ${S3_BUCKET:-edutracer} ready"
+
 # Print a fresh Laravel APP_KEY to paste into .env
 gen-key:
     @echo "base64:$(openssl rand -base64 32)"

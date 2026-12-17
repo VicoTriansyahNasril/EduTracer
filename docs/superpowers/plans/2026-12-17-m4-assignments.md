@@ -73,11 +73,11 @@ Parent views of assignments (no `guardianships` table yet — M6; parents get `4
 - `attachments`: `school_id`, `uploaded_by fk users cascade`, `purpose varchar(16)`, `object_key varchar(512) unique`, `filename varchar(255)`, `content_type varchar(127)`, `size_bytes bigint CHECK > 0`, `assignment_id uuid null`, `submission_id uuid null`; FKs `(assignment_id, school_id) → assignments CASCADE`, `(submission_id, school_id) → submissions CASCADE`; CHECKs purpose, not both parents, parent matches purpose; indexes `school_id`, `assignment_id`, `submission_id`, `(uploaded_by, created_at)`.
 - RLS/grants: `assignments` `SELECT, INSERT, UPDATE, DELETE`; `submissions` `SELECT, INSERT, UPDATE`; `attachments` `SELECT, INSERT, UPDATE, DELETE`; `FOR ALL` school policies.
 
-- [ ] **Step 1: Failing Pest tests.** Schema: `rejects invalid submission statuses and attachment purposes`, `allows one submission per student and assignment`, `requires a score exactly when graded`, `composite keys block cross-school references`, `attaches a file to at most one parent of its purpose`, `deleting an assignment cascades to submissions and attachments`. RLS (dataset over the three tables): `hides other schools rows`, `nothing without a tenant`, `rejects api role writes for another school`, `api role may write assignment rows for its school`, `api role cannot delete submissions`.
-- [ ] **Step 2: Run** `php artisan test --filter=Assignment` → FAIL.
-- [ ] **Step 3: Implement** the migration.
-- [ ] **Step 4: Run** full Pest → PASS.
-- [ ] **Step 5: Commit** `feat(db): add assignment, submission and attachment tables with rls`.
+- [x] **Step 1: Failing Pest tests.** Schema: `rejects invalid submission statuses and attachment purposes`, `allows one submission per student and assignment`, `requires a score exactly when graded`, `composite keys block cross-school references`, `attaches a file to at most one parent of its purpose`, `deleting an assignment cascades to submissions and attachments`. RLS (dataset over the three tables): `hides other schools rows`, `nothing without a tenant`, `rejects api role writes for another school`, `api role may write assignment rows for its school`, `api role cannot delete submissions`.
+- [x] **Step 2: Run** `php artisan test --filter=Assignment` → FAIL.
+- [x] **Step 3: Implement** the migration.
+- [x] **Step 4: Run** full Pest → PASS.
+- [x] **Step 5: Commit** `feat(db): add assignment, submission and attachment tables with rls`.
 
 ### Task 2: Admin — read-only assignments in Filament
 
@@ -90,9 +90,9 @@ Parent views of assignments (no `guardianships` table yet — M6; parents get `4
 **Interfaces:**
 - Navigation group "Tugas": **Tugas** (filters class, subject, due range; columns class, subject, title, due, creator, `submissions_count`, `graded_count`); view page with details, teacher attachments (name, type, size) and a "Pengumpulan" relation manager (student, status, submitted at, late, score, feedback, attachment count). No create/edit/delete (tasks are managed in the mobile app).
 
-- [ ] **Step 1: Failing tests:** index 200 own tenant / 404 other tenant; lists only own school's assignments with counts; view shows attachments and submissions of the own school; no create/edit routes; enum labels match domain values.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** full Pest + `pint --test` → PASS.
-- [ ] **Step 5: Commit** `feat(admin): show assignments and submissions read only`.
+- [x] **Step 1: Failing tests:** index 200 own tenant / 404 other tenant; lists only own school's assignments with counts; view shows attachments and submissions of the own school; no create/edit routes; enum labels match domain values.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** full Pest + `pint --test` → PASS.
+- [x] **Step 5: Commit** `feat(admin): show assignments and submissions read only`.
 
 ### Task 3: API — object storage, uploads and downloads
 
@@ -108,9 +108,9 @@ Parent views of assignments (no `guardianships` table yet — M6; parents get `4
 - `GET /v1/attachments/{id}/download` → `PresignedRequest` | `404` (not visible) | `503`.
 - `Attachment { id, purpose, filename, content_type, size_bytes, created_at }`.
 
-- [ ] **Step 1: Failing tests:** unit — canonical request/query encoding, signed headers include content-type/length, URL has no secret, expiry, content-disposition encoding, filename sanitizing, content-type allowlist; integration — `teacher_gets_presigned_put_for_assignment_file`, `student_cannot_upload_assignment_files`, `upload_rejects_bad_type_size_and_name`, `uploads_need_configured_storage` (503), `uploader_can_download_unattached_file_others_cannot`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** with DB env → PASS; fmt/clippy.
-- [ ] **Step 5: Commit** `feat(api): presign s3 uploads and downloads for attachments`.
+- [x] **Step 1: Failing tests:** unit — canonical request/query encoding, signed headers include content-type/length, URL has no secret, expiry, content-disposition encoding, filename sanitizing, content-type allowlist; integration — `teacher_gets_presigned_put_for_assignment_file`, `student_cannot_upload_assignment_files`, `upload_rejects_bad_type_size_and_name`, `uploads_need_configured_storage` (503), `uploader_can_download_unattached_file_others_cannot`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** with DB env → PASS; fmt/clippy.
+- [x] **Step 5: Commit** `feat(api): presign s3 uploads and downloads for attachments`.
 
 ### Task 4: API — assignments, submissions and grading
 
@@ -131,9 +131,9 @@ Parent views of assignments (no `guardianships` table yet — M6; parents get `4
 - `GET /v1/submissions/{id}` → `Submission { id, assignment_id, student, status, note, submitted_at, is_late, score, feedback, graded_at, graded_by, attachments }`.
 - `PUT /v1/submissions/{id}/grade {score, feedback?}` → `Submission` | `400 score-out-of-range`.
 
-- [ ] **Step 1: Failing tests:** `teacher_lists_own_class_subjects`, `teacher_creates_assignment_with_attachment_and_students_are_notified`, `create_on_other_school_class_subject_is_not_found`, `teacher_cannot_create_for_untaught_subject`, `foreign_or_attached_uploads_are_rejected`, `student_lists_and_reads_class_assignments_only`, `parent_has_no_access_yet`, `student_submits_and_resubmits_until_graded`, `late_submission_flags_or_rejects`, `unenrolled_student_cannot_submit`, `teacher_sees_roster_and_grades_with_notification`, `score_must_be_within_range`, `homeroom_can_view_but_not_grade`, `download_visibility_follows_assignment_access`, `update_replaces_attachments_and_guards_max_score`, `delete_only_without_submissions`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; `just gen-api`; fmt/clippy.
-- [ ] **Step 5: Commit** `feat(api): add assignments, submissions and grading`.
+- [x] **Step 1: Failing tests:** `teacher_lists_own_class_subjects`, `teacher_creates_assignment_with_attachment_and_students_are_notified`, `create_on_other_school_class_subject_is_not_found`, `teacher_cannot_create_for_untaught_subject`, `foreign_or_attached_uploads_are_rejected`, `student_lists_and_reads_class_assignments_only`, `parent_has_no_access_yet`, `student_submits_and_resubmits_until_graded`, `late_submission_flags_or_rejects`, `unenrolled_student_cannot_submit`, `teacher_sees_roster_and_grades_with_notification`, `score_must_be_within_range`, `homeroom_can_view_but_not_grade`, `download_visibility_follows_assignment_access`, `update_replaces_attachments_and_guards_max_score`, `delete_only_without_submissions`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; `just gen-api`; fmt/clippy.
+- [x] **Step 5: Commit** `feat(api): add assignments, submissions and grading`.
 
 ### Task 5: Mobile — assignments for teachers and students
 
@@ -150,9 +150,9 @@ Parent views of assignments (no `guardianships` table yet — M6; parents get `4
 - Screens: list (teacher: FAB "Buat tugas"; student: status chips), detail (attachments open via presigned GET; student: submit/resubmit or grade card; teacher: "Lihat pengumpulan", edit, delete), form (class subject select, title, description, due date+time, max score, attachments), submission form (note + files), submissions roster + grade sheet (score, feedback).
 - Home: teacher "Tugas", student "Tugas saya".
 
-- [ ] **Step 1: Failing tests:** models parse; API paths/bodies and error mapping; upload sends signed headers without Authorization; cubits; pages render, submit, grade; every page on all test devices without overflow and with bottom actions above the home indicator; router builds routes; home shows entries.
-- [ ] **Step 2: Run** `flutter test` → FAIL. **Step 3: Implement.** **Step 4: Run** `flutter analyze && flutter test` → PASS; `dart format`.
-- [ ] **Step 5: Commit** `feat(mobile): create, submit and grade assignments with attachments`.
+- [x] **Step 1: Failing tests:** models parse; API paths/bodies and error mapping; upload sends signed headers without Authorization; cubits; pages render, submit, grade; every page on all test devices without overflow and with bottom actions above the home indicator; router builds routes; home shows entries.
+- [x] **Step 2: Run** `flutter test` → FAIL. **Step 3: Implement.** **Step 4: Run** `flutter analyze && flutter test` → PASS; `dart format`.
+- [x] **Step 5: Commit** `feat(mobile): create, submit and grade assignments with attachments`.
 
 ### Task 6: Mobile — safe-area and responsive audit of M1/M2 screens
 
@@ -160,14 +160,27 @@ Parent views of assignments (no `guardianships` table yet — M6; parents get `4
 - Modify: `lib/features/auth/presentation/{login_page,school_picker_page,splash_page}.dart`, `lib/features/home/presentation/home_page.dart`, `lib/features/schedule/presentation/schedule_page.dart`, `test/support/layout.dart`
 - Test: `test/features/auth/auth_layout_test.dart`, `test/features/home/home_layout_test.dart`, `test/features/schedule/schedule_layout_test.dart`
 
-- [ ] **Step 1: Failing tests:** each screen (login with/without keyboard and error notice and offline status, school picker with long names, splash, home per role and with four roles, schedule loaded/empty/error/no year) on every test device: no overflow, content inside the safe area, bottom-most action above the home indicator, login submit reachable with the keyboard open.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Fix** the screens. **Step 4: Run** `flutter analyze && flutter test` → PASS.
-- [ ] **Step 5: Commit** `fix(mobile): make login, school picker, home and schedule safe-area aware and responsive`.
+- [x] **Step 1: Failing tests:** each screen (login with/without keyboard and error notice and offline status, school picker with long names, splash, home per role and with four roles, schedule loaded/empty/error/no year) on every test device: no overflow, content inside the safe area, bottom-most action above the home indicator, login submit reachable with the keyboard open.
+- [x] **Step 2: Run** → FAIL. **Step 3: Fix** the screens. **Step 4: Run** `flutter analyze && flutter test` → PASS.
+- [x] **Step 5: Commit** `fix(mobile): make login, school picker, home and schedule safe-area aware and responsive`.
 
 ### Task 7: Docs, end-to-end verification, push
 
 **Files:** `README.md`, `CLAUDE.md`, `infra/docker-compose.yml` (api S3 env), `justfile` (`s3-bucket`), this plan
 
-- [ ] **Step 1:** Document assignments, storage config, upload flow, permissions, endpoints; milestone status M4 done.
-- [ ] **Step 2: E2E:** throwaway DB migrated, throwaway RustFS with generated credentials, API run natively; curl: teacher login → presign upload → PUT to S3 → create assignment → student presign + upload → submit → teacher roster → grade → student sees score and notification; wrong-size PUT rejected by S3; download URL returns the bytes. Drop the DB, remove the RustFS container.
-- [ ] **Step 3: Commit** `docs: document assignments for M4`; push once; check CI.
+- [x] **Step 1:** Document assignments, storage config, upload flow, permissions, endpoints; milestone status M4 done.
+- [x] **Step 2: E2E:** throwaway DB migrated, throwaway RustFS with generated credentials, API run natively; curl: teacher login → presign upload → PUT to S3 → create assignment → student presign + upload → submit → teacher roster → grade → student sees score and notification; wrong-size PUT rejected by S3; download URL returns the bytes. Drop the DB, remove the RustFS container.
+- [x] **Step 3: Commit** `docs: document assignments for M4`; push once; check CI.
+
+---
+
+## Implementation notes
+
+- Submitting as a student not enrolled in the class is `404` (the assignment is not visible); staff calling the submit endpoint get `403 insufficient-role`.
+- `asApiUser` moved from the attendance RLS test into `tests/Support/attendance.php` so the assignment RLS tests share it; assignment row builders live in `tests/Support/assignments.php`.
+- The layout helpers (`expectAboveHomeIndicator`, `expectInsideSafeArea`, `withKeyboard`) and the notched landscape device (844x390, left/right inset 47, bottom 21) were added in the Task 5 commit, because the assignment screens needed them first; Task 6 reused them.
+- Audit findings fixed in Task 6: login offline status row overflowed at 320 px with text scale 2.0 (now a `Wrap`); school picker ignored landscape side insets and its list ran under the home indicator; home role switcher overflowed with four roles (now scrolls horizontally) and the page ignored side insets; schedule tab bar sat under landscape side insets and its error/empty views overflowed at text scale 2.0 (now scrollable). Splash needed no change.
+- The grade sheet keeps its fields scrollable and the save button outside the scroll view inside `SafeArea`, padded by `viewInsets` for the keyboard.
+- E2E (throwaway database, throwaway RustFS with generated credentials, API run natively): teacher upload → PUT to S3 200; wrong-size and wrong-content-type PUTs rejected by RustFS with 403; assignment created with attachment; student download returned the original bytes with `Content-Disposition: attachment; filename="soal.txt"`; student upload + submit 201 (not late); another student's download of that file 404; teacher roster and download; grade 92/100; resubmit after grading 409; student saw score, feedback and both notifications (`assignment.created`, `assignment.graded`). Database dropped and container removed afterwards.
+- `infra/docker-compose.yml` gives the api container `S3_ENDPOINT=${S3_PUBLIC_ENDPOINT:-http://localhost:9100}` because presigned URLs are opened by clients; `just s3-bucket` creates the bucket with `curl --aws-sigv4`.
+

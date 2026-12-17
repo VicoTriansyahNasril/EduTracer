@@ -21,7 +21,11 @@ Rust integration suites green against Postgres + Redis, E2E smoke test
 passed). **M3 Presensi done** (attendance sessions manual/QR, rotating QR
 tokens, recaps, in-app notifications, WebSocket realtime, push jobs through a
 pluggable sender — FCM not wired yet; plan
-`docs/superpowers/plans/2026-12-17-m3-attendance.md`).
+`docs/superpowers/plans/2026-12-17-m3-attendance.md`). **M4 Tugas done**
+(assignments with due date and attachments, student submissions, grading,
+S3 presigned uploads/downloads, read-only Filament views, safe-area and
+responsive audit of the M1/M2 mobile screens; plan
+`docs/superpowers/plans/2026-12-17-m4-assignments.md`).
 
 ## Architecture
 - `apps/mobile` — Flutter 3.47, flutter_bloc + go_router + dio. Feature-first:
@@ -42,7 +46,9 @@ pluggable sender — FCM not wired yet; plan
     parent none (403 on the list, 404 on a class).
     Attendance (`routes/attendance.rs`, M3), notifications
     (`routes/notifications.rs`), WebSocket `GET /v1/ws` (`routes/ws.rs`,
-    `realtime.rs`) — see "Attendance (M3)" below.
+    `realtime.rs`) — see "Attendance (M3)" below. Assignments
+    (`routes/assignments.rs`, `assignments/`) and uploads
+    (`routes/uploads.rs`, `storage/`) — see "Assignments (M4)" below.
     Auth: `POST /v1/auth/{login,refresh,switch-school,logout}`, `GET /v1/me`;
     ES256 access JWT (15 min; claims `sub`, `sid`, `roles`), opaque refresh
     token (30 days, SHA-256 stored, rotated per family; reuse revokes the
@@ -172,9 +178,47 @@ just lint | fmt | gen-api
   `PushSender` in the worker (`PUSH_PROVIDER=fcm` currently fails fast), plus
   `firebase_messaging` + `google-services.json` / `GoogleService-Info.plist`
   and APNs key in the app, replacing `NoopPushTokenSource`.
-- Mobile: M3 screens use `ResponsiveBody` (`lib/core/ui/responsive.dart`) and
-  are tested on small phone, notched phone, tablet and 2.0 text scale
-  (`test/support/layout.dart`); use the same for new screens.
+- Mobile: all screens (M1–M4) use `ResponsiveBody`
+  (`lib/core/ui/responsive.dart`) and are tested on small phone, notched
+  phone (portrait and landscape), tablet and 2.0 text scale with
+  `test/support/layout.dart` (`expectAboveHomeIndicator`, `withKeyboard`);
+  use the same for new screens. Bottom actions go outside the scroll view
+  inside `SafeArea`; forms scroll with the keyboard open.
+
+### Assignments (M4)
+- Tables `assignments` (per class subject, `due_at`, `max_score` 1–1000,
+  `allow_late`), `submissions` (one per assignment and student; `status`
+  submitted/graded, whole-number `score`, CHECK ties graded to score +
+  `graded_at`), `attachments` (`purpose` assignment/submission, unique
+  server-generated `object_key`, at most one parent matching its purpose).
+  Composite FKs include `school_id`; RLS `USING` + `WITH CHECK`; no DELETE
+  grant on submissions.
+- Storage: `api::storage::ObjectStore` (`S3Presigner` = hand-written SigV4
+  query presigning, path-style; `DisabledStore` when `S3_ENDPOINT` is unset →
+  `503 storage-not-configured`). Env: `S3_ENDPOINT` (the endpoint *clients*
+  reach; the API never calls S3), `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`,
+  `S3_SECRET_KEY`, `UPLOAD_MAX_BYTES` (20 MiB), `UPLOAD_URL_TTL_SECS` (900).
+  Local bucket: `just s3-bucket`.
+- Flow: `POST /v1/uploads` (purpose, filename, content type from an
+  allowlist, size) → attachment row + presigned PUT signing
+  `content-length`/`content-type`/`host` (S3 rejects other sizes/types) →
+  client PUTs bytes without the bearer token → attachment ids passed to
+  create/update/submit (replace semantics, max 10, `400 invalid-attachment`
+  for foreign/attached/wrong-purpose ids). `GET /v1/attachments/{id}/download`
+  → presigned GET with `Content-Disposition` (404 when not visible).
+- API: `GET /v1/me/class-subjects`, `GET|POST /v1/assignments`,
+  `GET|PUT|DELETE /v1/assignments/{id}`, `PUT /v1/assignments/{id}/submission`,
+  `GET /v1/assignments/{id}/submissions`, `GET /v1/submissions/{id}`,
+  `PUT /v1/submissions/{id}/grade`. Manage = school admin or the subject
+  teacher; submit = enrolled active student (resubmit until graded; late
+  flagged or `409 past-due` without `allow_late`); delete only without
+  submissions. Creating notifies enrolled students (`assignment.created`),
+  grading notifies the student (`assignment.graded`) — same outbox + realtime
+  path as M3. Parents: none until M6.
+- Admin panel (school): read-only "Tugas" with submissions relation manager;
+  file names and sizes only (no S3 client in PHP; `object_key` hidden).
+- Orphaned S3 objects (deleted rows, never-attached uploads) are left for an
+  M7 cleanup job.
 
 ## Risky / sensitive areas
 - **Tenancy**: every school-owned table has `school_id`. From M1 the API sets
@@ -186,6 +230,10 @@ just lint | fmt | gen-api
   guard this.
 - Auth: refresh-token reuse detection, the login limiter and `PROXY_HOPS`
   (how many trusted proxies precede the API for X-Forwarded-For).
+- Object storage: object keys are server-generated (`{school}/{purpose}/{id}`,
+  never user input); `S3_SECRET_KEY` must never be serialized or logged
+  (`S3Config` has a redacting `Debug`); presigned upload URLs must not get the
+  API bearer token attached (mobile uses a separate Dio).
 - Attendance writes by `app_api`: keep `WITH CHECK` school policies on every
   writable table; the QR secret must never be serialized (hidden in the
   model, not selected by API reads).
