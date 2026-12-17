@@ -18,6 +18,8 @@ pub struct AppState {
     pub config: Arc<Config>,
     /// Presigns attachment uploads/downloads ([`DisabledStore`] without S3).
     pub storage: Arc<dyn ObjectStore>,
+    /// In-process request metrics (`GET /metrics`).
+    pub metrics: Arc<crate::metrics::Metrics>,
 }
 
 impl AppState {
@@ -43,6 +45,7 @@ impl AppState {
             redis,
             jwt: Arc::new(jwt),
             config: Arc::new(config),
+            metrics: Arc::default(),
         })
     }
 }

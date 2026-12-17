@@ -42,6 +42,8 @@ pub enum ApiError {
     Unavailable(&'static str),
     #[error("too many requests")]
     TooManyRequests { retry_after: u64 },
+    #[error("payload too large")]
+    PayloadTooLarge,
     #[error("internal error")]
     Internal(#[from] anyhow::Error),
 }
@@ -54,6 +56,9 @@ impl From<sqlx::Error> for ApiError {
 
 impl From<axum::extract::rejection::JsonRejection> for ApiError {
     fn from(rejection: axum::extract::rejection::JsonRejection) -> Self {
+        if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            return ApiError::PayloadTooLarge;
+        }
         ApiError::BadRequest(rejection.body_text())
     }
 }
@@ -101,6 +106,7 @@ impl ApiError {
             ApiError::Conflict(_) => StatusCode::CONFLICT,
             ApiError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             ApiError::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,
+            ApiError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -114,6 +120,7 @@ impl ApiError {
             | ApiError::Conflict(s)
             | ApiError::Unavailable(s) => Some(s),
             ApiError::TooManyRequests { .. } => Some("too-many-requests"),
+            ApiError::PayloadTooLarge => Some("payload-too-large"),
             ApiError::NotFound | ApiError::Internal(_) => None,
         }
     }

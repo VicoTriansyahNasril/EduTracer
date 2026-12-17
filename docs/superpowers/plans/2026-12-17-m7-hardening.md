@@ -85,8 +85,8 @@ Real FCM sender and Firebase app config; production S3 and bucket lifecycle poli
 
 **Files:** `services/api/src/metrics.rs`, `lib.rs`, `rate_limit.rs`, `config.rs`, route groups; tests `tests/hardening.rs`.
 
-- [ ] **Step 1: Failing tests**: headers present on `/health`, `/v1/*` (and `no-store`), 64 KiB+1 JSON → `413`, 61st upload ticket in the window → `429` with `Retry-After`, `/metrics` 404 without config, 401 with a wrong token, 200 with counters using route templates and no ids.
-- [ ] **Step 2–4:** implement → run → commit `feat(api): metrics, security headers and write limits`.
+- [x] **Step 1: Failing tests**: headers present on `/health`, `/v1/*` (and `no-store`), 64 KiB+1 JSON → `413`, 61st upload ticket in the window → `429` with `Retry-After`, `/metrics` 404 without config, 401 with a wrong token, 200 with counters using route templates and no ids.
+- [x] **Step 2–4:** implement → run → commit `feat(api): metrics, security headers and write limits`.
 
 ### Task 6: Admin — security headers
 

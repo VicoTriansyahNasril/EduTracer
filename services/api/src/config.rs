@@ -31,6 +31,33 @@ pub struct Config {
     pub upload_max_bytes: u64,
     /// Validity of presigned upload/download URLs.
     pub upload_url_ttl: Duration,
+    /// Bearer token for `GET /metrics`; `None` hides the endpoint (404).
+    pub metrics_token: Option<String>,
+    /// Per-user write bursts per route group.
+    pub write_limits: WriteLimits,
+}
+
+/// Writes allowed per user and route group within `window`.
+#[derive(Debug, Clone)]
+pub struct WriteLimits {
+    /// `POST /v1/uploads`.
+    pub uploads: u32,
+    /// `POST /v1/leave-requests`.
+    pub leave_requests: u32,
+    /// Assignment, submission and grade writes.
+    pub coursework: u32,
+    pub window: Duration,
+}
+
+impl Default for WriteLimits {
+    fn default() -> Self {
+        Self {
+            uploads: 60,
+            leave_requests: 20,
+            coursework: 300,
+            window: Duration::from_secs(600),
+        }
+    }
 }
 
 impl Config {
@@ -54,6 +81,22 @@ impl Config {
             storage: storage_from_env()?,
             upload_max_bytes: num("UPLOAD_MAX_BYTES", DEFAULT_UPLOAD_MAX_BYTES)?,
             upload_url_ttl: Duration::from_secs(num("UPLOAD_URL_TTL_SECS", 900)?),
+            metrics_token: std::env::var("METRICS_TOKEN")
+                .ok()
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty()),
+            write_limits: {
+                let d = WriteLimits::default();
+                WriteLimits {
+                    uploads: num("WRITE_LIMIT_UPLOADS", d.uploads)?,
+                    leave_requests: num("WRITE_LIMIT_LEAVE_REQUESTS", d.leave_requests)?,
+                    coursework: num("WRITE_LIMIT_COURSEWORK", d.coursework)?,
+                    window: Duration::from_secs(num(
+                        "WRITE_LIMIT_WINDOW_SECS",
+                        d.window.as_secs(),
+                    )?),
+                }
+            },
         })
     }
 
@@ -81,9 +124,14 @@ impl Config {
             storage: None,
             upload_max_bytes: DEFAULT_UPLOAD_MAX_BYTES,
             upload_url_ttl: Duration::from_secs(900),
+            metrics_token: None,
+            write_limits: WriteLimits::default(),
         }
     }
 }
+
+/// Largest accepted request body (JSON only; files go straight to S3).
+pub const JSON_BODY_LIMIT: usize = 64 * 1024;
 
 /// 20 MiB.
 pub const DEFAULT_UPLOAD_MAX_BYTES: u64 = 20 * 1024 * 1024;
