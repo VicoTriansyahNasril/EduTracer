@@ -3,7 +3,7 @@ use utoipa::{Modify, OpenApi};
 
 use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
-use crate::routes::{auth, health, me, v1};
+use crate::routes::{auth, health, me, school, v1};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -11,16 +11,19 @@ use crate::routes::{auth, health, me, v1};
     paths(
         health::health, health::ready, v1::info,
         auth::login, auth::refresh, auth::switch_school, auth::logout, me::me,
+        school::school, school::members,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
         auth::LoginRequest, auth::RefreshRequest, auth::SwitchSchoolRequest,
         TokenResponse, Membership, me::Me, domain::SchoolRole,
+        school::School, school::Member, school::MemberPage,
     )),
     modifiers(&BearerAuth),
     tags(
         (name = "system", description = "Health and metadata"),
         (name = "auth", description = "Sessions: login, token refresh, school selection"),
+        (name = "school", description = "Data of the selected school"),
     )
 )]
 pub struct ApiDoc;
