@@ -1,0 +1,24 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+
+# Rust
+/services/target/
+
+# PHP / Laravel (see also apps/admin/.gitignore)
+/apps/admin/vendor/
+/apps/admin/node_modules/
+
+# Flutter (see also apps/mobile/.gitignore)
+/apps/mobile/build/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
