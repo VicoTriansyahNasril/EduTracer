@@ -49,10 +49,13 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/audit@v1
+      - uses: taiki-e/install-action@v2
         with:
-          workingDirectory: services
-          # Report in the job summary only; do not open GitHub issues.
-          createIssues: false
+          tool: cargo-audit
+      # Fails on vulnerabilities; unmaintained/yanked crates are reported as warnings.
+      - run: cargo audit
