@@ -123,7 +123,7 @@ impl ObjectWriter for MemoryWriter {
 }
 
 /// Storage settings from the environment: `S3_INTERNAL_ENDPOINT` (how the
-/// worker reaches the store, e.g. `http://rustfs:9000` in compose) or
+/// worker reaches the store, e.g. `http://s3:9000` in compose) or
 /// `S3_ENDPOINT`; then `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`,
 /// `S3_SECRET_KEY`. `None` without an endpoint.
 pub fn config_from_env() -> anyhow::Result<Option<S3Config>> {

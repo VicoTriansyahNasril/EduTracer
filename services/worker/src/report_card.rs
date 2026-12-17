@@ -362,7 +362,11 @@ pub fn render_pdf(s: &Snapshot, draft: bool) -> Vec<u8> {
         y,
         9.0,
         Font::Regular,
-        &format!("  {} s.d. {}", s.term_starts_on, s.term_ends_on),
+        &format!(
+            "  {} s.d. {}",
+            indonesian_date(&s.term_starts_on),
+            indonesian_date(&s.term_ends_on)
+        ),
     );
     y -= 26.0;
 
@@ -473,8 +477,59 @@ pub fn render_pdf(s: &Snapshot, draft: bool) -> Vec<u8> {
         40.0,
         8.0,
         Font::Regular,
-        &format!("Dibuat oleh EduTracer pada {}", s.generated_at),
+        &format!(
+            "Dibuat oleh EduTracer pada {}",
+            indonesian_date(&s.generated_at)
+        ),
     );
     doc.pages.push(page);
     doc.to_bytes()
+}
+
+/// `2026-12-17` or an RFC 3339 timestamp → `17 Desember 2026` (UTC date);
+/// anything else is returned unchanged.
+fn indonesian_date(value: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "Januari",
+        "Februari",
+        "Maret",
+        "April",
+        "Mei",
+        "Juni",
+        "Juli",
+        "Agustus",
+        "September",
+        "Oktober",
+        "November",
+        "Desember",
+    ];
+    let date = NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .ok()
+        .or_else(|| {
+            DateTime::parse_from_rfc3339(value)
+                .ok()
+                .map(|d| d.with_timezone(&Utc).date_naive())
+        });
+    match date {
+        Some(d) => {
+            use chrono::Datelike;
+            format!("{} {} {}", d.day(), MONTHS[d.month0() as usize], d.year())
+        }
+        None => value.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod date_tests {
+    use super::indonesian_date;
+
+    #[test]
+    fn formats_dates_in_indonesian() {
+        assert_eq!(indonesian_date("2026-07-13"), "13 Juli 2026");
+        assert_eq!(
+            indonesian_date("2026-12-17T11:48:42.5529+00:00"),
+            "17 Desember 2026"
+        );
+        assert_eq!(indonesian_date("kemarin"), "kemarin");
+    }
 }
