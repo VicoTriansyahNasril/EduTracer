@@ -37,6 +37,10 @@ pub mod kind {
     pub const ATTENDANCE_RECORDED: &str = "attendance.recorded";
     /// A row was added to the user's notification history.
     pub const NOTIFICATION_CREATED: &str = "notification.created";
+    /// A new assignment for the student's class (notification kind).
+    pub const ASSIGNMENT_CREATED: &str = "assignment.created";
+    /// The student's submission was graded (notification kind).
+    pub const ASSIGNMENT_GRADED: &str = "assignment.graded";
 }
 
 type Senders = Mutex<HashMap<Uuid, broadcast::Sender<Arc<str>>>>;

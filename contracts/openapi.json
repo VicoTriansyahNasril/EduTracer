@@ -129,6 +129,508 @@
         ]
       }
     },
+    "/v1/assignments": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Assignments the caller may see, newest first: school admins all,\nteachers those of the subjects they teach, created or of their homeroom\nclass, students those of their classes. Parents: `403` until M6.",
+        "operationId": "list_assignments",
+        "parameters": [
+          {
+            "name": "class_subject_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–100, default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` from the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of assignments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Creates an assignment and notifies the class's students.",
+        "operationId": "create_assignment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Assignment created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "due-in-past | inactive-academic-year | invalid-attachment | too-many-attachments | bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Class subject not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/assignments/{id}": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "One assignment with its files; students also get their submission,\nstaff the submission counts.",
+        "operationId": "assignment_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Assignment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assignment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Assignment not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Edits an assignment (managers). `attachment_ids`, when given, replaces\nthe files.",
+        "operationId": "update_assignment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Assignment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Assignment updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid-attachment | too-many-attachments | bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Assignment not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "score-above-max: a graded submission scores above the new max_score",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Deletes an assignment that has no submissions yet (managers).",
+        "operationId": "delete_assignment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Assignment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted with its files"
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Assignment not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "has-submissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/assignments/{id}/submission": {
+      "put": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Submits (or resubmits) the caller's work: a note and/or files. Allowed\nuntil graded; after the due date only when the assignment accepts late\nwork (the submission is then flagged `is_late`).",
+        "operationId": "submit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Assignment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Resubmitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Submitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "empty-submission | invalid-attachment | too-many-attachments | bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role (staff cannot submit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Assignment not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already-graded | past-due",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/assignments/{id}/submissions": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Every enrolled student with their submission (staff: managers and the\nhomeroom teacher).",
+        "operationId": "submissions_roster",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Assignment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Students by name with their submissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubmissionRosterEntry"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Assignment not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/attachments/{id}/download": {
       "get": {
         "tags": [
@@ -1452,6 +1954,45 @@
         ]
       }
     },
+    "/v1/me/class-subjects": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Class subjects of the active academic year the caller may create\nassignments for (teachers: the subjects they teach; school admins: all).",
+        "operationId": "my_class_subjects",
+        "responses": {
+          "200": {
+            "description": "Class subjects, by class and subject",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TeachingItem"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/notifications": {
       "get": {
         "tags": [
@@ -1790,6 +2331,142 @@
         ]
       }
     },
+    "/v1/submissions/{id}": {
+      "get": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "One submission: its student, or staff of the assignment.",
+        "operationId": "submission_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Submission id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Submission with files",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Submission not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/submissions/{id}/grade": {
+      "put": {
+        "tags": [
+          "assignments"
+        ],
+        "summary": "Grades (or regrades) a submission and notifies the student.",
+        "operationId": "grade",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Submission id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Graded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "score-out-of-range | bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Submission not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/uploads": {
       "post": {
         "tags": [
@@ -1943,6 +2620,196 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "Assignment": {
+        "type": "object",
+        "required": [
+          "id",
+          "class_subject_id",
+          "title",
+          "due_at",
+          "max_score",
+          "allow_late",
+          "class",
+          "subject",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "allow_late": {
+            "type": "boolean",
+            "description": "Whether submissions after `due_at` are accepted (flagged late)."
+          },
+          "class": {
+            "$ref": "#/components/schemas/ClassRef"
+          },
+          "class_subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "max_score": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Scores are whole numbers from 0 to this value."
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          },
+          "teacher": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AssignmentDetail": {
+        "type": "object",
+        "required": [
+          "assignment",
+          "attachments",
+          "can_manage",
+          "can_review"
+        ],
+        "properties": {
+          "assignment": {
+            "$ref": "#/components/schemas/Assignment"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "description": "The teacher's files."
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "can_review": {
+            "type": "boolean",
+            "description": "Whether the caller may see every submission (managers and the\nhomeroom teacher)."
+          },
+          "counts": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubmissionCounts",
+                "description": "Staff only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "my_submission": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Submission",
+                "description": "Students only; `null` while not submitted."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AssignmentPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignmentSummary"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "AssignmentSummary": {
+        "type": "object",
+        "required": [
+          "assignment",
+          "can_manage"
+        ],
+        "properties": {
+          "assignment": {
+            "$ref": "#/components/schemas/Assignment"
+          },
+          "can_manage": {
+            "type": "boolean",
+            "description": "Whether the caller may edit, delete and grade."
+          },
+          "counts": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubmissionCounts",
+                "description": "Staff only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "my_submission": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubmissionBrief",
+                "description": "Students only; `null` while not submitted."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -2179,6 +3046,62 @@
           }
         }
       },
+      "CreateAssignmentRequest": {
+        "type": "object",
+        "required": [
+          "class_subject_id",
+          "title",
+          "due_at"
+        ],
+        "properties": {
+          "allow_late": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Default `true`."
+          },
+          "attachment_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Unattached uploads (purpose `assignment`) of the caller; at most 10."
+          },
+          "class_subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 10 000 characters."
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Must be in the future."
+          },
+          "max_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1–1000, default 100."
+          },
+          "title": {
+            "type": "string",
+            "description": "1–200 characters."
+          }
+        }
+      },
       "DevicePlatform": {
         "type": "string",
         "description": "`device_tokens.platform`.",
@@ -2201,6 +3124,26 @@
           "token": {
             "type": "string",
             "description": "FCM registration token (1–4096 characters)."
+          }
+        }
+      },
+      "GradeRequest": {
+        "type": "object",
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "feedback": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 5 000 characters."
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0 – the assignment's `max_score`."
           }
         }
       },
@@ -3102,6 +4045,191 @@
           }
         }
       },
+      "Submission": {
+        "type": "object",
+        "required": [
+          "id",
+          "assignment_id",
+          "student",
+          "status",
+          "submitted_at",
+          "is_late",
+          "attachments"
+        ],
+        "properties": {
+          "assignment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
+          },
+          "feedback": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "graded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "graded_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_late": {
+            "type": "boolean",
+            "description": "Submitted after the due date."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubmissionStatus"
+          },
+          "student": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SubmissionBrief": {
+        "type": "object",
+        "description": "The caller's own submission, in lists.",
+        "required": [
+          "id",
+          "status",
+          "submitted_at",
+          "is_late"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_late": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubmissionStatus"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SubmissionCounts": {
+        "type": "object",
+        "description": "Submission counts, for staff.",
+        "required": [
+          "students",
+          "submitted",
+          "graded"
+        ],
+        "properties": {
+          "graded": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "students": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Students enrolled in the class."
+          },
+          "submitted": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SubmissionRosterEntry": {
+        "type": "object",
+        "required": [
+          "student"
+        ],
+        "properties": {
+          "student": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "submission": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Submission",
+                "description": "`null` while the student has not submitted."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SubmissionStatus": {
+        "type": "string",
+        "description": "`submissions.status`: Dikumpulkan, Dinilai.",
+        "enum": [
+          "submitted",
+          "graded"
+        ]
+      },
+      "SubmitRequest": {
+        "type": "object",
+        "properties": {
+          "attachment_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The caller's uploads (purpose `submission`); replaces the previous\nset. A note or at least one file is required."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 10 000 characters."
+          }
+        }
+      },
       "SwitchSchoolRequest": {
         "type": "object",
         "required": [
@@ -3116,6 +4244,28 @@
           "school_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "TeachingItem": {
+        "type": "object",
+        "description": "A class subject the caller may create assignments for.",
+        "required": [
+          "id",
+          "class",
+          "subject"
+        ],
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/ClassRef"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Class subject id (`class_subject_id` when creating an assignment)."
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
           }
         }
       },
@@ -3204,6 +4354,52 @@
         ],
         "properties": {
           "token": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateAssignmentRequest": {
+        "type": "object",
+        "required": [
+          "title",
+          "due_at"
+        ],
+        "properties": {
+          "allow_late": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "attachment_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Replaces the attachment set when given (files left out are removed);\nomit to keep the current files."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "max_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "title": {
             "type": "string"
           }
         }
@@ -3316,6 +4512,10 @@
     {
       "name": "realtime",
       "description": "WebSocket event stream"
+    },
+    {
+      "name": "assignments",
+      "description": "Assignments, submissions and grading"
     },
     {
       "name": "files",

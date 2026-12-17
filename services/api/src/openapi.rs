@@ -5,7 +5,7 @@ use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
 use crate::notifications::Notification;
 use crate::routes::{
-    academic, attendance, auth, health, me, notifications, school, uploads, v1, ws,
+    academic, assignments, attendance, auth, health, me, notifications, school, uploads, v1, ws,
 };
 use crate::storage::PresignedRequest;
 
@@ -24,6 +24,10 @@ use crate::storage::PresignedRequest;
         notifications::list, notifications::read_one, notifications::read_all,
         notifications::register_device, notifications::unregister_device, ws::ws,
         uploads::create_upload, uploads::download,
+        assignments::my_class_subjects, assignments::create_assignment, assignments::list_assignments,
+        assignments::assignment_detail, assignments::update_assignment, assignments::delete_assignment,
+        assignments::submit, assignments::submissions_roster, assignments::submission_detail,
+        assignments::grade,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
@@ -43,7 +47,12 @@ use crate::storage::PresignedRequest;
         Notification, notifications::NotificationPage, notifications::DeviceRequest,
         notifications::UnregisterDeviceRequest, domain::DevicePlatform,
         uploads::Attachment, uploads::UploadRequest, uploads::UploadTicket, PresignedRequest,
-        domain::AttachmentPurpose,
+        domain::AttachmentPurpose, domain::SubmissionStatus,
+        assignments::TeachingItem, assignments::Assignment, assignments::SubmissionCounts,
+        assignments::SubmissionBrief, assignments::AssignmentSummary, assignments::AssignmentPage,
+        assignments::AssignmentDetail, assignments::Submission, assignments::SubmissionRosterEntry,
+        assignments::CreateAssignmentRequest, assignments::UpdateAssignmentRequest,
+        assignments::SubmitRequest, assignments::GradeRequest,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -54,6 +63,7 @@ use crate::storage::PresignedRequest;
         (name = "attendance", description = "Attendance sessions, QR scanning and recaps"),
         (name = "notifications", description = "Notification history and push devices"),
         (name = "realtime", description = "WebSocket event stream"),
+        (name = "assignments", description = "Assignments, submissions and grading"),
         (name = "files", description = "Attachment uploads and downloads via presigned object-storage URLs"),
     )
 )]

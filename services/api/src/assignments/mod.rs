@@ -2,3 +2,4 @@
 //! assignment, submission and file routes.
 
 pub mod access;
+pub mod notify;
