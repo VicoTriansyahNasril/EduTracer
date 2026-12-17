@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 *.pem
+# Throwaway ES256 keys used only by Rust unit/integration tests (never deployed).
+!/services/api/tests/fixtures/jwt-*.pem
 *.key
 google-services.json
 GoogleService-Info.plist

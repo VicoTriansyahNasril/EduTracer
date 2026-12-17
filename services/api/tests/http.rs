@@ -8,15 +8,17 @@ use http_body_util::BodyExt;
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
+const TEST_PRIVATE_KEY: &str = include_str!("fixtures/jwt-test-private.pem");
+const TEST_PUBLIC_KEY: &str = include_str!("fixtures/jwt-test-public.pem");
+
 /// State pointing at unreachable dependencies (port 1), so no services are needed.
 fn offline_app() -> axum::Router {
-    let config = Config {
-        addr: "127.0.0.1:0".parse().unwrap(),
-        database_url: "postgres://nobody:nothing@127.0.0.1:1/none".into(),
-        redis_url: "redis://127.0.0.1:1".into(),
-        db_max_connections: 1,
-        request_timeout: Duration::from_secs(10),
-    };
+    let config = Config::with_defaults(
+        "postgres://nobody:nothing@127.0.0.1:1/none".into(),
+        "redis://127.0.0.1:1".into(),
+        TEST_PRIVATE_KEY.into(),
+        TEST_PUBLIC_KEY.into(),
+    );
     let db = PgPoolOptions::new()
         .acquire_timeout(Duration::from_millis(300))
         .connect_lazy(&config.database_url)
@@ -81,13 +83,12 @@ async fn ready_is_ok_with_real_dependencies() {
         eprintln!("skipped: TEST_DATABASE_URL / TEST_REDIS_URL not set");
         return;
     };
-    let config = Config {
-        addr: "127.0.0.1:0".parse().unwrap(),
-        database_url: db_url,
+    let config = Config::with_defaults(
+        db_url,
         redis_url,
-        db_max_connections: 2,
-        request_timeout: Duration::from_secs(10),
-    };
+        TEST_PRIVATE_KEY.into(),
+        TEST_PUBLIC_KEY.into(),
+    );
     let db = PgPoolOptions::new()
         .connect_lazy(&config.database_url)
         .unwrap();

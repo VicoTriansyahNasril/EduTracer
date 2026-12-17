@@ -9,7 +9,8 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 
 /// Role of a user inside one school (`school_memberships.role`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum SchoolRole {
     SchoolAdmin,
@@ -54,6 +55,25 @@ impl FromStr for SchoolRole {
             .into_iter()
             .find(|r| r.as_str() == s)
             .ok_or_else(|| UnknownValue(s.to_owned()))
+    }
+}
+
+/// Status of a `school_memberships` row. Only `Active` grants access.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MembershipStatus {
+    Active,
+    Invited,
+    Suspended,
+}
+
+impl MembershipStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MembershipStatus::Active => "active",
+            MembershipStatus::Invited => "invited",
+            MembershipStatus::Suspended => "suspended",
+        }
     }
 }
 

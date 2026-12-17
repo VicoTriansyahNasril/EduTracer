@@ -1,7 +1,10 @@
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use utoipa::ToSchema;
+
+/// Base URI of problem `type` values; the slug identifies the error for clients.
+pub const PROBLEM_BASE: &str = "https://edutracer.app/problems/";
 
 /// RFC 9457 problem details body.
 #[derive(Debug, Serialize, ToSchema)]
@@ -15,19 +18,55 @@ pub struct Problem {
 }
 
 /// Error type returned by handlers; renders as `application/problem+json`.
+///
+/// Slugs (`&'static str`) become `type = PROBLEM_BASE + slug` so clients can
+/// branch on them without parsing human-readable text.
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
+    #[error("bad request: {0}")]
+    BadRequest(String),
+    #[error("unauthorized: {0}")]
+    Unauthorized(&'static str),
+    #[error("forbidden: {0}")]
+    Forbidden(&'static str),
     #[error("not found")]
     NotFound,
+    #[error("too many requests")]
+    TooManyRequests { retry_after: u64 },
     #[error("internal error")]
     Internal(#[from] anyhow::Error),
 }
 
+impl From<sqlx::Error> for ApiError {
+    fn from(err: sqlx::Error) -> Self {
+        ApiError::Internal(err.into())
+    }
+}
+
+impl From<redis::RedisError> for ApiError {
+    fn from(err: redis::RedisError) -> Self {
+        ApiError::Internal(err.into())
+    }
+}
+
 impl ApiError {
-    fn status(&self) -> StatusCode {
+    pub fn status(&self) -> StatusCode {
         match self {
+            ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
+            ApiError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
+            ApiError::Forbidden(_) => StatusCode::FORBIDDEN,
             ApiError::NotFound => StatusCode::NOT_FOUND,
+            ApiError::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,
             ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
+    fn slug(&self) -> Option<&'static str> {
+        match self {
+            ApiError::BadRequest(_) => Some("bad-request"),
+            ApiError::Unauthorized(s) | ApiError::Forbidden(s) => Some(s),
+            ApiError::TooManyRequests { .. } => Some("too-many-requests"),
+            ApiError::NotFound | ApiError::Internal(_) => None,
         }
     }
 }
@@ -39,18 +78,35 @@ impl IntoResponse for ApiError {
             // Never leak internal details to clients; log them instead.
             tracing::error!(error = ?err, "internal error");
         }
+        let detail = match &self {
+            ApiError::BadRequest(msg) => Some(msg.clone()),
+            _ => None,
+        };
         let body = Problem {
-            kind: "about:blank".into(),
+            kind: self.slug().map_or_else(
+                || "about:blank".to_owned(),
+                |s| format!("{PROBLEM_BASE}{s}"),
+            ),
             title: status.canonical_reason().unwrap_or("Error").into(),
             status: status.as_u16(),
-            detail: None,
+            detail,
         };
-        (
+        let mut res = (
             status,
             [(header::CONTENT_TYPE, "application/problem+json")],
             serde_json::to_string(&body).unwrap_or_default(),
         )
-            .into_response()
+            .into_response();
+        if let ApiError::TooManyRequests { retry_after } = self
+            && let Ok(v) = HeaderValue::from_str(&retry_after.to_string())
+        {
+            res.headers_mut().insert(header::RETRY_AFTER, v);
+        }
+        if status == StatusCode::UNAUTHORIZED {
+            res.headers_mut()
+                .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+        }
+        res
     }
 }
 

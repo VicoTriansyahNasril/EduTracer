@@ -8,6 +8,11 @@ publish.workspace = true
 [dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.21"
+utoipa = { version = "6.0.0", optional = true }
 
 [lints]
 workspace = true
+
+[features]
+# Derives utoipa::ToSchema for API documentation.
+openapi = ["dep:utoipa"]
