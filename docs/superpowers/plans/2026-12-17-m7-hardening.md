@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- Migrations owned by Laravel, additive. `storage_deletions` and `cache_versions` are not tenant data read by the API: RLS enabled, no `app_api` grants; triggers that write them are `SECURITY DEFINER` with `SET search_path = public`.
+- Migrations owned by Laravel, additive. `storage_deletions` is owner-only (RLS enabled, no `app_api` grant); `cache_versions` is readable by `app_api` for its own school only; triggers that write them are `SECURITY DEFINER` with `SET search_path = public`.
 - Object keys are only ever taken from database rows (never from payloads or requests). Deleting a missing object counts as success (S3 `DELETE` is idempotent, `404` = done).
 - Maintenance runs in at most one worker at a time (`pg_try_advisory_lock`), every `WORKER_MAINTENANCE_SECS` (default 300); each step is bounded (batch size) and logged with counts. Retention defaults (env-overridable): never-attached uploads 24 h, `done` outbox jobs 14 days, `dead` 60 days, expired/revoked refresh tokens 30 days after expiry/revocation, read notifications 180 days.
 - Reminders: one per assignment (`assignments.reminded_at`), sent when `due_at` is within `REMINDER_LEAD_HOURS` (default 24) and in the future, to enrolled active students without a submission and their active guardians (`assignment.due_soon`), plus one `push.notify` job — same transaction as `reminded_at`.
@@ -56,9 +56,9 @@ Real FCM sender and Firebase app config; production S3 and bucket lifecycle poli
 - Create: `apps/admin/database/migrations/2026_12_17_000016_create_maintenance_tables.php`
 - Test: `apps/admin/tests/Feature/MaintenanceSchemaTest.php`
 
-- [ ] **Step 1: Failing Pest tests**: deleting an attachment (as owner and as `app_api` through RLS) queues its key; report card `pdf_key` change queues the old key, delete queues the current key; `app_api` cannot read `storage_deletions`/`cache_versions`; inserting/updating/deleting schedules, class subjects, classes, enrollments, subjects, years and terms bumps only that school's version; `assignments.reminded_at` exists.
-- [ ] **Step 2: Implement.** **Step 3: Pest + Pint → PASS.**
-- [ ] **Step 4: Commit** `feat(db): queue deleted objects and version cached academic data`.
+- [x] **Step 1: Failing Pest tests**: deleting an attachment (as owner and as `app_api` through RLS) queues its key; report card `pdf_key` change queues the old key, delete queues the current key; `app_api` cannot read `storage_deletions`/`cache_versions`; inserting/updating/deleting schedules, class subjects, classes, enrollments, subjects, years and terms bumps only that school's version; `assignments.reminded_at` exists.
+- [x] **Step 2: Implement.** **Step 3: Pest + Pint → PASS.**
+- [x] **Step 4: Commit** `feat(db): queue deleted objects and version cached academic data`.
 
 ### Task 2: Worker — S3 delete and maintenance sweeps
 
