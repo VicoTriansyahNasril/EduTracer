@@ -88,6 +88,7 @@ async fn run(db: &PgPool, sender: Arc<RecordingSender>, payload: serde_json::Val
     let ctx = Ctx {
         db: db.clone(),
         push: sender,
+        objects: Arc::new(worker::storage::DisabledWriter),
     };
     outbox::handle(&ctx, &job(payload)).await
 }

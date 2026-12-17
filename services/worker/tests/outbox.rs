@@ -56,6 +56,7 @@ fn ctx(db: &PgPool) -> Ctx {
     Ctx {
         db: db.clone(),
         push: Arc::new(LogSender),
+        objects: Arc::new(worker::storage::DisabledWriter),
     }
 }
 

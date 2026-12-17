@@ -7,6 +7,8 @@ use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
 use crate::push::{self, PushSender};
+use crate::report_card;
+use crate::storage::ObjectWriter;
 
 /// A claimed job.
 #[derive(Debug, FromRow)]
@@ -106,11 +108,13 @@ pub fn backoff(attempt: i32) -> Duration {
     Duration::from_secs((1u64 << exp).min(3600))
 }
 
-/// What job handlers need: the database (owner role) and the push sender.
+/// What job handlers need: the database (owner role), the push sender and
+/// object storage.
 #[derive(Clone)]
 pub struct Ctx {
     pub db: PgPool,
     pub push: Arc<dyn PushSender>,
+    pub objects: Arc<dyn ObjectWriter>,
 }
 
 /// Routes a job to its handler.
@@ -118,6 +122,9 @@ pub async fn handle(ctx: &Ctx, job: &Job) -> Outcome {
     match job.kind.as_str() {
         job_kind::NOOP => Outcome::Done,
         job_kind::PUSH_NOTIFY => push::deliver(&ctx.db, ctx.push.as_ref(), &job.payload).await,
+        job_kind::REPORT_CARD_RENDER => {
+            report_card::render(&ctx.db, ctx.objects.as_ref(), &job.payload).await
+        }
         other => Outcome::Dead(format!("no handler for job kind `{other}`")),
     }
 }

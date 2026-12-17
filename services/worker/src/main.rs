@@ -7,6 +7,7 @@ use sqlx::postgres::{PgListener, PgPoolOptions};
 use tracing_subscriber::EnvFilter;
 use worker::outbox::{self, Ctx};
 use worker::push::{LogSender, PushSender};
+use worker::storage::{DisabledWriter, ObjectWriter, S3Writer};
 
 struct Config {
     database_url: String,
@@ -14,6 +15,21 @@ struct Config {
     poll_interval: Duration,
     stale_after: Duration,
     push: Arc<dyn PushSender>,
+    objects: Arc<dyn ObjectWriter>,
+}
+
+/// S3-compatible storage for report card PDFs; without settings rendering
+/// jobs fail with a clear message (everything else works).
+fn object_writer() -> Result<Arc<dyn ObjectWriter>> {
+    match worker::storage::config_from_env()? {
+        Some(config) => Ok(Arc::new(
+            S3Writer::new(config).context("invalid S3 settings")?,
+        )),
+        None => {
+            tracing::warn!("object storage not configured: report card PDFs cannot be stored");
+            Ok(Arc::new(DisabledWriter))
+        }
+    }
 }
 
 /// `PUSH_PROVIDER=log` (default) or `fcm` (needs credentials; not implemented yet).
@@ -42,6 +58,7 @@ impl Config {
             poll_interval: Duration::from_secs(num("WORKER_POLL_SECS", 5)?),
             stale_after: Duration::from_secs(num("WORKER_STALE_SECS", 600)?),
             push: push_sender()?,
+            objects: object_writer()?,
         })
     }
 }
@@ -66,6 +83,7 @@ async fn main() -> Result<()> {
     let ctx = Ctx {
         db: db.clone(),
         push: config.push.clone(),
+        objects: config.objects.clone(),
     };
     tokio::select! {
         res = run(&ctx, &config) => res?,
