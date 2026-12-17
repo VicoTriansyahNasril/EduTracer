@@ -29,7 +29,10 @@ responsive audit of the M1/M2 mobile screens; plan
 done** (grade items with weights, bulk score entry, import from assignments,
 student averages, report card drafts/publish in Filament, PDF rendered by the
 worker to S3, mobile Nilai / Nilai saya / Rapot; plan
-`docs/superpowers/plans/2026-12-17-m5-grades-report-cards.md`).
+`docs/superpowers/plans/2026-12-17-m5-grades-report-cards.md`). **M6 Izin,
+pengumuman & orang tua done** (invite codes, guardianships, parent read
+access via `student_id`, leave requests with review, announcements; plan
+`docs/superpowers/plans/2026-12-17-m6-leave-announcements-guardians.md`).
 
 ## Architecture
 - `apps/mobile` — Flutter 3.47, flutter_bloc + go_router + dio. Feature-first:
@@ -173,7 +176,7 @@ just lint | fmt | gen-api
   `edutracer:user:{user_id}` after commit (best effort). Each API instance
   runs one `PSUBSCRIBE` hub and forwards frames to that user's sockets whose
   school matches. `/v1/ws` accepts only the `Authorization: Bearer` header.
-  Recipients are students only; parents come with M6 (`attendance::notify::recipients`).
+  Recipients are the student and active guardians (`attendance::notify::recipients`).
 - Admin panel (school): read-only "Sesi Presensi" + "Rekap Presensi" page
   (`App\Attendance\AttendanceRecap`). Attendance writes from the panel are
   deferred (they would need cross-language realtime publishing).
@@ -218,7 +221,7 @@ just lint | fmt | gen-api
   flagged or `409 past-due` without `allow_late`); delete only without
   submissions. Creating notifies enrolled students (`assignment.created`),
   grading notifies the student (`assignment.graded`) — same outbox + realtime
-  path as M3. Parents: none until M6.
+  path as M3. Parents read a linked child's assignments (M6).
 - Admin panel (school): read-only "Tugas" with submissions relation manager;
   file names and sizes only (no S3 client in PHP; `object_key` hidden).
 - Orphaned S3 objects (deleted rows, never-attached uploads) are left for an
@@ -242,7 +245,7 @@ just lint | fmt | gen-api
   `not-linked` / `score-above-max`. Changed scores notify (`grade.recorded`).
   `grades_of(tx, student, term)` is reusable for parents (M6).
   `routes/report_cards.rs`: students read their published cards
-  (`readable_students` — extend with guardians in M6); download → presigned
+  (`readable_students`, includes guardians); download → presigned
   GET (`409 pdf-not-ready`).
 - Laravel `App\ReportCards\ReportCardService` writes `report_card.render`
   outbox jobs (`{report_card_id, refresh}`) when creating drafts, publishing,
@@ -260,6 +263,32 @@ just lint | fmt | gen-api
   `api::storage`).
 - Mobile `lib/features/grades`: Nilai (teacher), Nilai saya, Rapot; wide
   layouts use `AdaptiveGrid` (two columns from 700 px).
+
+### Parents, leave requests and announcements (M6)
+- Tables `guardian_invites` (only `code_hash` = sha256 of the normalized
+  code; `App\Guardians\InviteCodes` ⇄ `api::guardians::hash_code`),
+  `guardianships` (unique parent+student, `active`/`revoked`),
+  `leave_requests` (`kind` sick/excused/other, `status`
+  pending/approved/rejected/cancelled, CHECK ties reviewed statuses to
+  `reviewed_at`), `announcements` (audience all/parents/students/teachers,
+  `published_at`); `attachments` gained purpose `leave_request` +
+  `leave_request_id`. `app_api` may only mark invites used and only reads
+  announcements.
+- Child access: `guardians::effective_student(tx, me, student_id)` is the
+  single gate for every student read endpoint (`404` for anything but an
+  active guardianship of an active student while holding `parent`).
+  Recipients of student notifications = `student_and_guardians`.
+- `routes/leave_requests.rs`: visible to the student, active guardians, the
+  homeroom teacher of the student's class in the active year and school
+  admins (one SQL predicate, `load_visible`); review = admin or that homeroom
+  teacher; approval turns `absent` records in the range into sick/excused
+  (source `system`, note "Surat izin disetujui"); `409 not-pending`,
+  `403 not-requester`. Attachment downloads of leave files follow visibility.
+- `routes/announcements.rs`: published only, audience by the caller's roles
+  (admins see all), cursor = id with `(published_at, id)` ordering.
+  Laravel `AnnouncementPublisher` writes notifications + one `push.notify`.
+- Mobile: `lib/features/{guardians,leave,announcements}`; student pages take
+  `studentId` (route query `?anak=`), parent home = `ParentHome` chips.
 
 ## Risky / sensitive areas
 - **Tenancy**: every school-owned table has `school_id`. From M1 the API sets

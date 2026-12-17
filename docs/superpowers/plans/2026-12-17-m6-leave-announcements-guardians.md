@@ -111,10 +111,16 @@ Parent self-service unlink (admins revoke); invites delivered by email/SMS (admi
 
 ### Task 9: Docs, E2E, push
 
-- [ ] README/CLAUDE.md, plan notes, full test runs, E2E (throwaway DB + RustFS, API + worker native), secret scan, commit `docs: document leave requests, announcements and parent links for M6`, push once, CI.
+- [x] README/CLAUDE.md, plan notes, full test runs, E2E (throwaway DB + RustFS, API + worker native), secret scan, commit `docs: document leave requests, announcements and parent links for M6`, push once, CI.
 
 ---
 
 ## Implementation notes
 
-(filled in while implementing)
+- Status `cancelled` was added to `leave_requests.status` (requester cancels while pending); `domain::LeaveStatus::Cancelled` mirrors it.
+- Leave visibility is one SQL predicate (`load_visible`) used by list, detail, cancel, review and attachment downloads (`assignments::access::can_download` delegates for `leave_request_id`). Reviewer = school admin or homeroom teacher of the student's class in the active year; others who can see a request get `403`, others `404`.
+- Leave limits: 30 days inclusive, start not earlier than 30 days before today in the school's timezone, reason 1–2000 characters, max 5 attachments (`too-many-attachments` checked before the database), all-or-nothing attach (`invalid-attachment`).
+- Submitting notifies only the homeroom teacher (not school admins); a review notifies the student and active guardians. Approval does not emit `attendance.recorded` notifications for the records it changes (the `leave.reviewed` notification covers it).
+- Announcements list: summary with a 200-character `excerpt`; detail returns the full body and author. Cursor is the last id, ordered by `(published_at, id)`.
+- Mobile: student pages take `studentId` (`?anak=` query), parents' assignment view hides files and submit actions; `ParentHome` (chips + `AdaptiveGrid` shortcuts); `LeaveRequestsPage` FAB collapses to an icon at large text on narrow screens (found by the layout test); `AttachmentPurpose.leaveRequest` reuses the M4 upload flow. Notification taps do not deep-link yet (all kinds).
+- E2E (throwaway database `edutracer_e2e_m6`, throwaway RustFS with generated credentials, API and worker run natively, seed + invite code + announcements through Laravel in tinker): unlinked parent 404; wrong code 400; student linking 403; parent linked with a lower-case code (201), reuse 400; children list with class; parent read schedule, attendance recap/records, assignments, grades and report cards of the child (200); leave attachment uploaded through the presigned PUT to RustFS, leave submitted (201 pending), 40-day-old start 400 `too-far-in-past`; homeroom teacher saw it with `can_review`, another teacher saw nothing and got 404 on the file; homeroom download returned the same bytes; parent review 403; homeroom approval 200; cancel afterwards 409; yesterday's absent record became `sick` / source `system`; parent got `leave.reviewed` and two `announcement.published`, homeroom got `leave.submitted`; announcements by audience (parent: all + parents, teacher: all + teachers, admin: three). Worker handled the 5 push jobs (log sender), no errors. Database dropped, RustFS container removed (its anonymous `/data` volume was left in place; volumes are not deleted by agents).

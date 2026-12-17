@@ -188,9 +188,43 @@ render gagal dengan pesan jelas dan unduhan menjawab `409 pdf-not-ready`.
 Endpoint: `GET|POST /v1/grade-items`, `GET|PUT|DELETE /v1/grade-items/{id}`,
 `PUT /v1/grade-items/{id}/grades`, `POST /v1/grade-items/{id}/sync`,
 `GET /v1/me/grades`, `GET /v1/report-cards`, `GET /v1/report-cards/{id}`,
-`GET /v1/report-cards/{id}/download`. Akses orang tua menyusul di M6.
+`GET /v1/report-cards/{id}/download`. Orang tua membuka nilai dan rapot anak
+lewat beranda orang tua (lihat bagian berikut).
+
+## Orang tua, surat izin dan pengumuman
+
+Admin sekolah menerbitkan **kode undangan** per siswa di panel `/admin`
+(menu **Orang tua**): 8 karakter seperti `ABCD-2345`, berlaku 7 hari, sekali
+pakai, ditampilkan sekali saja (yang disimpan hanya hash SHA-256). Orang tua
+memasukkan kode di aplikasi (**Tautkan anak**); kode salah, kedaluwarsa atau
+sudah dipakai selalu dijawab sama, dan percobaan dibatasi per akun. Admin
+bisa mencabut kode yang belum dipakai dan mencabut tautan orang tua.
+
+Beranda orang tua menampilkan anak yang tertaut sebagai pilihan; untuk anak
+terpilih tersedia jadwal, kehadiran, tugas (tanpa unduh berkas), nilai, rapot
+dan surat izin. Endpoint siswa yang sama dipakai dengan parameter
+`student_id`; orang tua tanpa tautan aktif mendapat `404`. Notifikasi
+presensi, tugas, nilai, rapot dan surat izin dikirim ke siswa dan orang tua
+yang tertaut.
+
+**Surat izin**: siswa (untuk dirinya) atau orang tua (untuk anak) memilih
+jenis Sakit/Izin/Lainnya, rentang tanggal (paling lama 30 hari, mulai paling
+lambat 30 hari lalu), alasan, dan maksimal 5 lampiran. Wali kelas mendapat
+notifikasi lalu menyetujui atau menolak (admin sekolah juga bisa); persetujuan
+mengubah presensi **alpa** pada rentang itu menjadi sakit/izin. Pengaju bisa
+membatalkan selama masih menunggu. Panel admin menampilkan surat izin (baca
+saja).
+
+**Pengumuman** ditulis dan diterbitkan admin di panel untuk audiens Semua,
+Orang tua, Siswa atau Guru; penerbitan memberi notifikasi ke audiens itu.
+Aplikasi menampilkan menu **Pengumuman** di beranda semua peran.
+
+Endpoint: `POST /v1/guardianships`, `GET /v1/me/children`,
+`GET|POST /v1/leave-requests`, `GET /v1/leave-requests/{id}`,
+`POST /v1/leave-requests/{id}/cancel`, `POST /v1/leave-requests/{id}/review`,
+`GET /v1/announcements`, `GET /v1/announcements/{id}`.
 
 Semua layar mobile (login, pilih sekolah, beranda, jadwal, presensi, tugas,
-nilai, rapot) diuji pada ponsel kecil 320x568, ponsel berponi 390x844 (tegak
+nilai, rapot, tautkan anak, surat izin, pengumuman) diuji pada ponsel kecil 320x568, ponsel berponi 390x844 (tegak
 dan mendatar), tablet 1024x768 dan skala teks 2.0; layar nilai dan rapot
 memakai dua kolom mulai lebar 700 px.
