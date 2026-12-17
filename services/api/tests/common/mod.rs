@@ -99,6 +99,132 @@ impl TestEnv {
         .expect("seed membership");
     }
 
+    /// Academic year (dates of a 2026/2027 school year unless given).
+    pub async fn seed_academic_year(&self, school: Uuid, name: &str, active: bool) -> Uuid {
+        sqlx::query_scalar(
+            "INSERT INTO academic_years (school_id, name, starts_on, ends_on, is_active, created_at, updated_at)
+             VALUES ($1, $2, '2026-07-13', '2027-06-30', $3, now(), now()) RETURNING id",
+        )
+        .bind(school)
+        .bind(name)
+        .bind(active)
+        .fetch_one(&self.owner)
+        .await
+        .expect("seed academic year")
+    }
+
+    pub async fn seed_term(
+        &self,
+        school: Uuid,
+        year: Uuid,
+        name: &str,
+        starts_on: &str,
+        ends_on: &str,
+    ) -> Uuid {
+        sqlx::query_scalar(
+            "INSERT INTO terms (school_id, academic_year_id, name, starts_on, ends_on, created_at, updated_at)
+             VALUES ($1, $2, $3, $4::date, $5::date, now(), now()) RETURNING id",
+        )
+        .bind(school)
+        .bind(year)
+        .bind(name)
+        .bind(starts_on)
+        .bind(ends_on)
+        .fetch_one(&self.owner)
+        .await
+        .expect("seed term")
+    }
+
+    pub async fn seed_class(
+        &self,
+        school: Uuid,
+        year: Uuid,
+        name: &str,
+        homeroom: Option<Uuid>,
+    ) -> Uuid {
+        sqlx::query_scalar(
+            "INSERT INTO classes (school_id, academic_year_id, name, grade_level, homeroom_teacher_id, created_at, updated_at)
+             VALUES ($1, $2, $3, 10, $4, now(), now()) RETURNING id",
+        )
+        .bind(school)
+        .bind(year)
+        .bind(name)
+        .bind(homeroom)
+        .fetch_one(&self.owner)
+        .await
+        .expect("seed class")
+    }
+
+    pub async fn seed_subject(&self, school: Uuid, code: &str, name: &str) -> Uuid {
+        sqlx::query_scalar(
+            "INSERT INTO subjects (school_id, code, name, created_at, updated_at)
+             VALUES ($1, $2, $3, now(), now()) RETURNING id",
+        )
+        .bind(school)
+        .bind(code)
+        .bind(name)
+        .fetch_one(&self.owner)
+        .await
+        .expect("seed subject")
+    }
+
+    /// Teaching assignment (pengampu) of `subject` in `class`.
+    pub async fn seed_class_subject(
+        &self,
+        school: Uuid,
+        class: Uuid,
+        subject: Uuid,
+        teacher: Option<Uuid>,
+    ) -> Uuid {
+        sqlx::query_scalar(
+            "INSERT INTO class_subjects (school_id, class_id, subject_id, teacher_id, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, now(), now()) RETURNING id",
+        )
+        .bind(school)
+        .bind(class)
+        .bind(subject)
+        .bind(teacher)
+        .fetch_one(&self.owner)
+        .await
+        .expect("seed class subject")
+    }
+
+    /// Weekly slot; times as `HH:MM`.
+    pub async fn seed_slot(
+        &self,
+        school: Uuid,
+        class_subject: Uuid,
+        day: i16,
+        starts_at: &str,
+        ends_at: &str,
+    ) -> Uuid {
+        sqlx::query_scalar(
+            "INSERT INTO schedules (school_id, class_subject_id, day_of_week, starts_at, ends_at, created_at, updated_at)
+             VALUES ($1, $2, $3, $4::time, $5::time, now(), now()) RETURNING id",
+        )
+        .bind(school)
+        .bind(class_subject)
+        .bind(day)
+        .bind(starts_at)
+        .bind(ends_at)
+        .fetch_one(&self.owner)
+        .await
+        .expect("seed slot")
+    }
+
+    pub async fn enroll(&self, school: Uuid, class: Uuid, student: Uuid) {
+        sqlx::query(
+            "INSERT INTO class_enrollments (school_id, class_id, academic_year_id, student_id, created_at, updated_at)
+             SELECT $1, c.id, c.academic_year_id, $3, now(), now() FROM classes c WHERE c.id = $2",
+        )
+        .bind(school)
+        .bind(class)
+        .bind(student)
+        .execute(&self.owner)
+        .await
+        .expect("enroll student");
+    }
+
     pub async fn request(
         &self,
         method: Method,

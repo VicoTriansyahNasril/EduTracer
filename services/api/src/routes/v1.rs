@@ -18,6 +18,7 @@ pub fn router() -> Router<AppState> {
         .nest("/auth", super::auth::router())
         .route("/me", get(super::me::me))
         .merge(super::school::router())
+        .merge(super::academic::router())
 }
 
 /// Basic information about API v1.

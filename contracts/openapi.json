@@ -83,6 +83,52 @@
         }
       }
     },
+    "/v1/academic-years/active": {
+      "get": {
+        "tags": [
+          "academic"
+        ],
+        "summary": "The school's active academic year with its terms.",
+        "operationId": "active_academic_year",
+        "responses": {
+          "200": {
+            "description": "Active academic year",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicYear"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The school has no active academic year",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "tags": [
@@ -276,6 +322,202 @@
         ]
       }
     },
+    "/v1/classes": {
+      "get": {
+        "tags": [
+          "academic"
+        ],
+        "summary": "Classes the caller may see in one academic year, ordered by id.",
+        "operationId": "classes",
+        "parameters": [
+          {
+            "name": "academic_year_id",
+            "in": "path",
+            "description": "Academic year (default: the active year; none active → empty page).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–100, default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` from the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of classes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/classes/{id}": {
+      "get": {
+        "tags": [
+          "academic"
+        ],
+        "summary": "One class with its subjects and teachers.",
+        "operationId": "class_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Class",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible to this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/classes/{id}/schedule": {
+      "get": {
+        "tags": [
+          "academic"
+        ],
+        "summary": "Weekly slots of one class.",
+        "operationId": "class_schedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Slots ordered by day and start time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleSlot"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible to this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "tags": [
@@ -295,6 +537,60 @@
           },
           "401": {
             "description": "missing-token | invalid-token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/schedule": {
+      "get": {
+        "tags": [
+          "academic"
+        ],
+        "summary": "The caller's weekly schedule in the active academic year.",
+        "operationId": "weekly_schedule",
+        "parameters": [
+          {
+            "name": "as",
+            "in": "path",
+            "description": "Whose schedule: `teacher` (slots the user teaches) or `student` (the\nuser's class). Default: teacher if the user is a teacher, else student.",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ScheduleRole"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Weekly schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklySchedule"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
             "content": {
               "application/json": {
                 "schema": {
@@ -442,6 +738,39 @@
   },
   "components": {
     "schemas": {
+      "AcademicYear": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "starts_on",
+          "ends_on",
+          "terms"
+        ],
+        "properties": {
+          "ends_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Term"
+            }
+          }
+        }
+      },
       "ApiInfo": {
         "type": "object",
         "required": [
@@ -453,6 +782,148 @@
             "type": "string"
           },
           "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ClassDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "grade_level",
+          "academic_year_id",
+          "subjects"
+        ],
+        "properties": {
+          "academic_year_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grade_level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "homeroom_teacher": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassSubjectItem"
+            }
+          }
+        }
+      },
+      "ClassPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassSummary"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "ClassRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ClassSubjectItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "subject"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          },
+          "teacher": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ClassSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "grade_level",
+          "academic_year_id"
+        ],
+        "properties": {
+          "academic_year_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grade_level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "homeroom_teacher": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
             "type": "string"
           }
         }
@@ -608,6 +1079,22 @@
           }
         }
       },
+      "PersonRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "RFC 9457 problem details body.",
@@ -666,6 +1153,66 @@
           }
         }
       },
+      "ScheduleRole": {
+        "type": "string",
+        "description": "Whose schedule `GET /v1/schedule` returns.",
+        "enum": [
+          "teacher",
+          "student"
+        ]
+      },
+      "ScheduleSlot": {
+        "type": "object",
+        "description": "A weekly slot. Times are wall-clock times in the school's timezone\n(`HH:MM:SS`), half-open `[starts_at, ends_at)`; `day_of_week` is ISO\n(1 = Senin … 7 = Minggu).",
+        "required": [
+          "id",
+          "day_of_week",
+          "starts_at",
+          "ends_at",
+          "class",
+          "subject"
+        ],
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/ClassRef"
+          },
+          "day_of_week": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ends_at": {
+            "type": "string",
+            "example": "08:30:00"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "room": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_at": {
+            "type": "string",
+            "example": "07:00:00"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          },
+          "teacher": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "School": {
         "type": "object",
         "required": [
@@ -700,6 +1247,26 @@
           "parent"
         ]
       },
+      "SubjectRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "SwitchSchoolRequest": {
         "type": "object",
         "required": [
@@ -714,6 +1281,32 @@
           "school_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "Term": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "starts_on",
+          "ends_on"
+        ],
+        "properties": {
+          "ends_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -768,6 +1361,32 @@
             "description": "Always `Bearer`."
           }
         }
+      },
+      "WeeklySchedule": {
+        "type": "object",
+        "required": [
+          "role",
+          "slots"
+        ],
+        "properties": {
+          "academic_year_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Active academic year; `null` (and no slots) when the school has none."
+          },
+          "role": {
+            "$ref": "#/components/schemas/ScheduleRole"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleSlot"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -790,6 +1409,10 @@
     {
       "name": "school",
       "description": "Data of the selected school"
+    },
+    {
+      "name": "academic",
+      "description": "Academic years, classes and schedules (read only)"
     }
   ]
 }
