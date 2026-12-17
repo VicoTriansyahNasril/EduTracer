@@ -113,6 +113,7 @@ services:
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       PROXY_HOPS: ${PROXY_HOPS:-0}
+      ATTENDANCE_LATE_MINUTES: ${ATTENDANCE_LATE_MINUTES:-15}
       API_ADDR: 0.0.0.0:8100
       RUST_LOG: info,api=debug,tower_http=info
     ports: ["127.0.0.1:8100:8100"]
@@ -132,6 +133,7 @@ services:
       args: { BIN: worker }
     environment:
       <<: *owner-db-env
+      PUSH_PROVIDER: ${PUSH_PROVIDER:-log}
       RUST_LOG: info,worker=debug
     depends_on:
       admin: { condition: service_healthy } # migrations create outbox_jobs

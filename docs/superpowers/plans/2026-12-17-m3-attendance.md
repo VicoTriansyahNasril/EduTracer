@@ -1,6 +1,6 @@
 # M3 Presensi — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Teachers take attendance from the mobile app for a class subject — manually (roster with status chips) or with a rotating QR code that students scan — and close the session (unrecorded students become `alpa`). Students see their own attendance history and recap; school admins see sessions and a per-class recap in the Filament panel. Every recorded status creates an in-app notification for the student, is pushed realtime over WebSocket (`/v1/ws`, Redis pub/sub across API instances) and is queued as an FCM push job (`push.notify`) in the transactional outbox, which the worker delivers through a pluggable `PushSender`.
 
@@ -48,6 +48,18 @@ Parent recipients and parent attendance views (M6 guardianships); attendance wri
 8. Worker push retries only when **every** send failed transiently (provider outage); per-token transient failures are logged, invalid tokens are deleted. This avoids duplicate pushes to devices that already received one.
 9. Mobile push: `PushTokenSource` abstraction with a no-op implementation until Firebase config exists; device registration API is ready and tested.
 
+10. Mobile UI is safe-area-correct and responsive (added during M3 on request): every new screen uses `ResponsiveBody` (`lib/core/ui/responsive.dart`: `SafeArea` + 720 px max content width, centered on tablets), sheets use `useSafeArea` + scroll, the session action bar stacks vertically below 420 px or at text scale > 1.3, and the QR size follows the available width (120–320 px). Widget tests pump the M3 screens on a 320x568 phone, a notched 390x844 phone (top 47 / bottom 34 padding), a 1024x768 tablet and text scale 2.0 and assert no overflow (`test/support/layout.dart`). M1/M2 screens are audited in a later milestone.
+
+### Implementation notes (interfaces that changed from the task text below)
+
+- `POST /v1/attendance/sessions/{id}/close` takes `?mark_absent=false` as a **query** parameter (no body).
+- A QR token that does not verify — forged, expired, unknown or another school's session — is `400 invalid-qr` (never `404`, so tokens cannot probe session ids); a student not enrolled in the class gets `403 not-enrolled`.
+- Opening a session can fail with `400` `inactive-academic-year`, `future-date`, `invalid-schedule`, `weekday-mismatch`; a second open ad hoc session of the same class subject races to `409 session-already-open`.
+- The outbox payload is `domain::PushNotify { items: [PushItem { user_id, title, body, data }] }` (one job per transaction, one item per recipient) instead of a flat `user_ids` list, so each student gets their own text.
+- `ScheduleSlot` (`/v1/schedule`, `/v1/classes/{id}/schedule`) gained `class_subject_id` so the mobile schedule can open a session from a slot.
+- Attendance-specific `ApiError::Rejected(slug)` (400) and `ApiError::Conflict(slug)` (409) problem types.
+- `.env.example` was not changed (agents may not read `.env*` files here); the new variables are documented in `CLAUDE.md` / `README.md`: `ATTENDANCE_LATE_MINUTES` (api, default 15) and `PUSH_PROVIDER` (worker, `log` default).
+
 ## Review Focus
 
 1. Teacher of school A opens a session for a class subject of school B / a class subject they do not teach → `404` / `403` → Task 3 tests `open_session_for_other_school_class_subject_is_not_found`, `teacher_cannot_open_session_for_untaught_subject`.
@@ -75,11 +87,11 @@ Parent recipients and parent attendance views (M6 guardianships); attendance wri
 - `device_tokens`: `user_id fk users cascade`, `token varchar(4096) unique`, `platform varchar(16) CHECK android|ios|web`, `last_seen_at`; index `user_id`. Function `register_device_token(p_token text, p_platform text) RETURNS void SECURITY DEFINER` (upsert for `app_current_user()`, raises when no user).
 - RLS/grants: sessions + records `SELECT, INSERT, UPDATE` with `FOR ALL` policy on the school; `user_notifications` `SELECT, INSERT`, `UPDATE (read_at)`, policies select/update own `(school, user)`, insert any user of the current school; `device_tokens` `SELECT, DELETE` own rows; `outbox_jobs` `INSERT` with `WITH CHECK (school_id = app_current_school())`.
 
-- [ ] **Step 1: Failing Pest tests.** Schema: `rejects invalid attendance statuses and methods`, `allows one session per slot and day`, `allows only one open session per class subject`, `composite keys block cross-school sessions and records`, `requires closed_at exactly when closed`, `registers device tokens for the current user and reassigns moved tokens`. RLS (dataset over sessions, records, user_notifications): `hides other schools rows`, `nothing without a tenant`; `rejects api role writes for another school` (session/record/outbox insert with B's school_id while scoped to A → `QueryException`); `api role may write attendance and outbox rows for its school`; `api role sees only its own notifications and device tokens`; `api role cannot delete attendance`.
-- [ ] **Step 2: Run** `php artisan test --filter=Attendance` → FAIL.
-- [ ] **Step 3: Implement** both migrations.
-- [ ] **Step 4: Run** full Pest → PASS.
-- [ ] **Step 5: Commit** `feat(db): add attendance, notification and device token tables with rls`.
+- [x] **Step 1: Failing Pest tests.** Schema: `rejects invalid attendance statuses and methods`, `allows one session per slot and day`, `allows only one open session per class subject`, `composite keys block cross-school sessions and records`, `requires closed_at exactly when closed`, `registers device tokens for the current user and reassigns moved tokens`. RLS (dataset over sessions, records, user_notifications): `hides other schools rows`, `nothing without a tenant`; `rejects api role writes for another school` (session/record/outbox insert with B's school_id while scoped to A → `QueryException`); `api role may write attendance and outbox rows for its school`; `api role sees only its own notifications and device tokens`; `api role cannot delete attendance`.
+- [x] **Step 2: Run** `php artisan test --filter=Attendance` → FAIL.
+- [x] **Step 3: Implement** both migrations.
+- [x] **Step 4: Run** full Pest → PASS.
+- [x] **Step 5: Commit** `feat(db): add attendance, notification and device token tables with rls`.
 
 ### Task 2: Admin — attendance models, recap and Filament pages
 
@@ -93,9 +105,9 @@ Parent recipients and parent attendance views (M6 guardianships); attendance wri
 - `AttendanceRecap::forClass(SchoolClass $class, string $from, string $to): Collection<object{student_id, name, present, late, sick, excused, absent, total}>` — every enrolled student (zeros included), counted over sessions of the class's subjects with `session_date` in `[from, to]`, ordered by name.
 - Navigation group "Presensi": **Sesi Presensi** (filters class, date range, status; columns date, class, subject, teacher, method, status, per-status counts; view page lists records) and **Rekap Kehadiran** (class select scoped to tenant + date range, default current month; table per student). No create/edit/delete (attendance is taken in the mobile app).
 
-- [ ] **Step 1: Failing tests:** recap counts per status, includes students without records, ignores other classes and dates outside range, ignores other schools; panel: sessions index 200 for own tenant / 404 other tenant, lists only own school's sessions, view shows records, recap page renders counts for a selected class and rejects a class of another school, no create route.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** full Pest + `pint --test` → PASS.
-- [ ] **Step 5: Commit** `feat(admin): show attendance sessions and class attendance recap`.
+- [x] **Step 1: Failing tests:** recap counts per status, includes students without records, ignores other classes and dates outside range, ignores other schools; panel: sessions index 200 for own tenant / 404 other tenant, lists only own school's sessions, view shows records, recap page renders counts for a selected class and rejects a class of another school, no create route.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** full Pest + `pint --test` → PASS.
+- [x] **Step 5: Commit** `feat(admin): show attendance sessions and class attendance recap`.
 
 ### Task 3: API — attendance sessions, records, QR and recaps
 
@@ -117,9 +129,9 @@ Parent recipients and parent attendance views (M6 guardianships); attendance wri
 - `GET /v1/classes/{id}/attendance-recap?from&to` → `[StudentRecap { student, counts }]` (default: current month in school tz).
 - Writes insert `user_notifications` (kind `attendance.recorded`) and one `push.notify` outbox job per request; return realtime events to publish after commit.
 
-- [ ] **Step 1: Failing tests:** `teacher_opens_manual_session_for_today_slot`, `opening_twice_returns_same_session`, `open_session_for_other_school_class_subject_is_not_found`, `teacher_cannot_open_session_for_untaught_subject`, `slot_weekday_must_match_date`, `teacher_records_statuses_and_roster_shows_them`, `records_for_unenrolled_students_are_rejected`, `recording_queues_one_push_job_and_notifications`, `unchanged_status_does_not_notify`, `close_marks_unrecorded_students_absent`, `qr_scan_records_present_then_is_idempotent`, `qr_scan_after_late_after_is_late`, `forged_or_other_session_qr_is_rejected`, `qr_scan_by_unenrolled_student_is_not_found`, `qr_on_closed_session_is_conflict`, `student_sees_own_records_and_recap`, `class_recap_scoped_to_teachers_and_admin`, `homeroom_can_view_but_not_edit`; unit: token round-trip, window tolerance, tamper rejection.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** `cargo test --workspace` with DB env → PASS; `just gen-api`; fmt/clippy clean.
-- [ ] **Step 5: Commit** `feat(api): add attendance sessions, qr scanning and recaps`.
+- [x] **Step 1: Failing tests:** `teacher_opens_manual_session_for_today_slot`, `opening_twice_returns_same_session`, `open_session_for_other_school_class_subject_is_not_found`, `teacher_cannot_open_session_for_untaught_subject`, `slot_weekday_must_match_date`, `teacher_records_statuses_and_roster_shows_them`, `records_for_unenrolled_students_are_rejected`, `recording_queues_one_push_job_and_notifications`, `unchanged_status_does_not_notify`, `close_marks_unrecorded_students_absent`, `qr_scan_records_present_then_is_idempotent`, `qr_scan_after_late_after_is_late`, `forged_or_other_session_qr_is_rejected`, `qr_scan_by_unenrolled_student_is_not_found`, `qr_on_closed_session_is_conflict`, `student_sees_own_records_and_recap`, `class_recap_scoped_to_teachers_and_admin`, `homeroom_can_view_but_not_edit`; unit: token round-trip, window tolerance, tamper rejection.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** `cargo test --workspace` with DB env → PASS; `just gen-api`; fmt/clippy clean.
+- [x] **Step 5: Commit** `feat(api): add attendance sessions, qr scanning and recaps`.
 
 ### Task 4: API — realtime WebSocket, notifications and devices
 
@@ -135,9 +147,9 @@ Parent recipients and parent attendance views (M6 guardianships); attendance wri
 - `GET /v1/notifications?limit&cursor&unread` → `NotificationPage { items, next_cursor, unread_count }`; `POST /v1/notifications/{id}/read` → `204`; `POST /v1/notifications/read-all` → `204`.
 - `POST /v1/devices {token, platform}` → `204`; `POST /v1/devices/unregister {token}` → `204`.
 
-- [ ] **Step 1: Failing tests:** `ws_requires_token` (401 problem before upgrade), `ws_delivers_own_attendance_events` (student connects, teacher records → frame within 5 s), `ws_delivers_only_own_school_events`, notifications list/unread/read/read-all scoped to user+school, device register/reassign/unregister.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; gen-api; fmt/clippy.
-- [ ] **Step 5: Commit** `feat(api): stream attendance events over websocket and add notifications and devices`.
+- [x] **Step 1: Failing tests:** `ws_requires_token` (401 problem before upgrade), `ws_delivers_own_attendance_events` (student connects, teacher records → frame within 5 s), `ws_delivers_only_own_school_events`, notifications list/unread/read/read-all scoped to user+school, device register/reassign/unregister.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; gen-api; fmt/clippy.
+- [x] **Step 5: Commit** `feat(api): stream attendance events over websocket and add notifications and devices`.
 
 ### Task 5: Worker — push delivery behind `PushSender`
 
@@ -151,9 +163,9 @@ Parent recipients and parent attendance views (M6 guardianships); attendance wri
 - `deliver(db, sender, school_id, payload) -> Outcome`: loads `device_tokens` of `user_ids`; no tokens → `Done`; `InvalidToken` → delete row; all transient → `Retry`; malformed payload → `Dead`.
 - `PUSH_PROVIDER`: `log` (default) | `fcm` → startup error listing `FCM_PROJECT_ID` + `GOOGLE_APPLICATION_CREDENTIALS` (service account JSON) as required for the not-yet-implemented HTTP v1 sender.
 
-- [ ] **Step 1: Failing tests:** push job sends one message per device token; invalid tokens are deleted; all-transient → retry with backoff; partial → done; no devices → done; malformed payload → dead; `noop` still works.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(worker): deliver push notifications through a pluggable sender`.
+- [x] **Step 1: Failing tests:** push job sends one message per device token; invalid tokens are deleted; all-transient → retry with backoff; partial → done; no devices → done; malformed payload → dead; `noop` still works.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(worker): deliver push notifications through a pluggable sender`.
 
 ### Task 6: Mobile — attendance, scan, recap, notifications, realtime
 
@@ -173,14 +185,14 @@ Parent recipients and parent attendance views (M6 guardianships); attendance wri
 - `RealtimeClient(Uri, TokenStore)`: connects with bearer header, exposes `Stream<RealtimeEvent>`, reconnects with backoff; started when authenticated, stopped on logout/school change.
 - `PushTokenSource` with `NoopPushTokenSource` (Firebase not configured); `DeviceApi.register/unregister`.
 
-- [ ] **Step 1: Failing tests:** models parse; api sends correct paths/bodies and maps errors; session cubit save sends only changed records, close, QR refresh, applies realtime events; session page renders roster and chips; scan page posts the scanned token (scanner injected); my attendance shows counts; notifications cubit/page; realtime client parses frames and reconnects; home shows new entries per role; router builds new routes.
-- [ ] **Step 2: Run** `flutter test` → FAIL. **Step 3: Implement.** **Step 4: Run** `flutter analyze && flutter test` → PASS; `dart format`.
-- [ ] **Step 5: Commit** `feat(mobile): take attendance manually or by qr and show notifications`.
+- [x] **Step 1: Failing tests:** models parse; api sends correct paths/bodies and maps errors; session cubit save sends only changed records, close, QR refresh, applies realtime events; session page renders roster and chips; scan page posts the scanned token (scanner injected); my attendance shows counts; notifications cubit/page; realtime client parses frames and reconnects; home shows new entries per role; router builds new routes.
+- [x] **Step 2: Run** `flutter test` → FAIL. **Step 3: Implement.** **Step 4: Run** `flutter analyze && flutter test` → PASS; `dart format`.
+- [x] **Step 5: Commit** `feat(mobile): take attendance manually or by qr and show notifications`.
 
 ### Task 7: Docs, end-to-end verification, push
 
 **Files:** `README.md`, `CLAUDE.md`, `.env.example` (`PUSH_PROVIDER`, `ATTENDANCE_*`), `infra/docker-compose.yml` (worker `PUSH_PROVIDER`), this plan
 
-- [ ] **Step 1:** Document the attendance model, permissions, QR scheme, realtime, push config (what real FCM needs), new endpoints; milestone status M3 done.
-- [ ] **Step 2: E2E:** containers up, migrate, seed school/year/class/subject/slot/teacher/student via SQL, run the API + worker natively; curl: teacher login → open QR session → QR token → student scan → teacher roster shows `present` → close → absent marked; notifications listed; outbox `push.notify` job processed by the worker (`done`, logged); WebSocket frame received. All suites green. Stop the containers.
-- [ ] **Step 3: Commit** `docs: document attendance for M3`; push once; check CI.
+- [x] **Step 1:** Document the attendance model, permissions, QR scheme, realtime, push config (what real FCM needs), new endpoints; milestone status M3 done.
+- [x] **Step 2: E2E:** containers up, migrate, seed school/year/class/subject/slot/teacher/student via SQL, run the API + worker natively; curl: teacher login → open QR session → QR token → student scan → teacher roster shows `present` → close → absent marked; notifications listed; outbox `push.notify` job processed by the worker (`done`, logged); WebSocket frame received. All suites green. Stop the containers.
+- [x] **Step 3: Commit** `docs: document attendance for M3`; push once; check CI.

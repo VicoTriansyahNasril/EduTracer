@@ -18,7 +18,10 @@ school picker / role homes; plan `docs/superpowers/plans/2026-12-17-m1-tenancy-a
 years/terms, classes, enrollments, subjects, pengampu, weekly schedules;
 plan `docs/superpowers/plans/2026-12-17-m2-academic-structure.md`; Pest and
 Rust integration suites green against Postgres + Redis, E2E smoke test
-passed).
+passed). **M3 Presensi done** (attendance sessions manual/QR, rotating QR
+tokens, recaps, in-app notifications, WebSocket realtime, push jobs through a
+pluggable sender — FCM not wired yet; plan
+`docs/superpowers/plans/2026-12-17-m3-attendance.md`).
 
 ## Architecture
 - `apps/mobile` — Flutter 3.47, flutter_bloc + go_router + dio. Feature-first:
@@ -37,6 +40,9 @@ passed).
     `/v1/schedule?as=teacher|student` (active year, whole week). Class
     visibility: school_admin all, teacher homeroom/teaches, student enrolled,
     parent none (403 on the list, 404 on a class).
+    Attendance (`routes/attendance.rs`, M3), notifications
+    (`routes/notifications.rs`), WebSocket `GET /v1/ws` (`routes/ws.rs`,
+    `realtime.rs`) — see "Attendance (M3)" below.
     Auth: `POST /v1/auth/{login,refresh,switch-school,logout}`, `GET /v1/me`;
     ES256 access JWT (15 min; claims `sub`, `sid`, `roles`), opaque refresh
     token (30 days, SHA-256 stored, rotated per family; reuse revokes the
@@ -47,6 +53,8 @@ passed).
   - `worker`: drains `outbox_jobs` (`FOR UPDATE SKIP LOCKED`, LISTEN/NOTIFY on
     channel `outbox_jobs`, exponential backoff, `dead` after max attempts).
     Job handlers are registered in `worker/src/outbox.rs::handle`.
+    `push.notify` goes through the `PushSender` trait (`worker/src/push.rs`);
+    `PUSH_PROVIDER=log` (default) only logs.
   - `domain`: shared enums/constants mirroring DB CHECK constraints.
 - `apps/admin` — Laravel 13 + Filament 5 on FrankenPHP (PHP 8.5). Serves only
   the admin panels; never mobile traffic. `/platform` (users with
@@ -128,6 +136,46 @@ just lint | fmt | gen-api
 - Child models fill `school_id` from their parent on save. Schedule reads are
   not cached (cross-language invalidation deferred to M7).
 
+### Attendance (M3)
+- Tables `attendance_sessions` (per class subject and date, `method`
+  manual/qr, `status` open/closed, `late_after`, server-only `qr_secret`),
+  `attendance_records` (one per session and student; `status`
+  present/late/sick/excused/absent, `source` manual/qr/system),
+  `user_notifications` (per school and user), `device_tokens` (user-owned,
+  written via SECURITY DEFINER `register_device_token`). First tables where
+  `app_api` may write: RLS policies use `USING` + `WITH CHECK` on
+  `app_current_school()`; no DELETE grant on attendance.
+- API: `POST /v1/attendance/sessions` (idempotent per slot and day),
+  `GET /v1/attendance/sessions`, `GET .../{id}` (session + roster),
+  `PUT .../{id}/records`, `POST .../{id}/close?mark_absent=`, `GET .../{id}/qr`,
+  `POST /v1/attendance/scan`, `GET /v1/attendance/me/{records,recap}`,
+  `GET /v1/classes/{id}/attendance-recap`; notifications `GET /v1/notifications`,
+  `POST /v1/notifications/{id}/read`, `/read-all`; devices `POST /v1/devices`,
+  `/v1/devices/unregister`. Open = school admin or the subject teacher;
+  manage = those + the opener; view = managers + homeroom teacher; scan =
+  enrolled active student.
+- QR token = base64url(session id ‖ 30 s window ‖ truncated HMAC-SHA256 with
+  the session secret); current + previous window accepted; bad token is
+  always `400 invalid-qr`. Late after `late_after` (slot start +
+  `ATTENDANCE_LATE_MINUTES`, default 15).
+- Every status change writes `user_notifications` + one `outbox_jobs`
+  (`push.notify`) row in the same transaction, then publishes to Redis
+  `edutracer:user:{user_id}` after commit (best effort). Each API instance
+  runs one `PSUBSCRIBE` hub and forwards frames to that user's sockets whose
+  school matches. `/v1/ws` accepts only the `Authorization: Bearer` header.
+  Recipients are students only; parents come with M6 (`attendance::notify::recipients`).
+- Admin panel (school): read-only "Sesi Presensi" + "Rekap Presensi" page
+  (`App\Attendance\AttendanceRecap`). Attendance writes from the panel are
+  deferred (they would need cross-language realtime publishing).
+- Real FCM needs: a Firebase project, `FCM_PROJECT_ID` and a service account
+  (`GOOGLE_APPLICATION_CREDENTIALS`, from a secret store) for an FCM HTTP v1
+  `PushSender` in the worker (`PUSH_PROVIDER=fcm` currently fails fast), plus
+  `firebase_messaging` + `google-services.json` / `GoogleService-Info.plist`
+  and APNs key in the app, replacing `NoopPushTokenSource`.
+- Mobile: M3 screens use `ResponsiveBody` (`lib/core/ui/responsive.dart`) and
+  are tested on small phone, notched phone, tablet and 2.0 text scale
+  (`test/support/layout.dart`); use the same for new screens.
+
 ## Risky / sensitive areas
 - **Tenancy**: every school-owned table has `school_id`. From M1 the API sets
   `SET LOCAL app.school_id` per transaction and Postgres Row-Level Security
@@ -138,6 +186,9 @@ just lint | fmt | gen-api
   guard this.
 - Auth: refresh-token reuse detection, the login limiter and `PROXY_HOPS`
   (how many trusted proxies precede the API for X-Forwarded-For).
+- Attendance writes by `app_api`: keep `WITH CHECK` school policies on every
+  writable table; the QR secret must never be serialized (hidden in the
+  model, not selected by API reads).
 - Shared `users` table between Laravel and Rust — keep hashing and column
   semantics in sync.
 - `outbox_jobs` trigger/function (`outbox_jobs_notify`) — the worker relies on

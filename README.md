@@ -105,3 +105,23 @@ menyusul setelah fitur tautan orang tua–anak.
 Endpoint API (hanya baca): `GET /v1/academic-years/active`,
 `GET /v1/classes`, `GET /v1/classes/{id}`, `GET /v1/classes/{id}/schedule`,
 `GET /v1/schedule?as=teacher|student`. Rincian di `contracts/openapi.json`.
+
+## Presensi
+
+Guru membuka **Jadwal mengajar**, mengetuk slot hari ini, lalu memilih
+**Manual** (daftar siswa dengan status Hadir/Terlambat/Sakit/Izin/Alpa) atau
+**Kode QR**. Kode QR di layar guru berganti tiap 30 detik; siswa memindainya
+dari **Pindai QR presensi** di beranda. Pindaian setelah batas terlambat
+(jam mulai slot + `ATTENDANCE_LATE_MINUTES`, bawaan 15 menit) tercatat
+Terlambat. Saat sesi ditutup, siswa yang belum tercatat menjadi Alpa.
+Status manual dari guru tidak pernah ditimpa pindaian.
+
+Siswa melihat riwayat dan rekap di **Kehadiran saya**, dan menerima
+notifikasi di aplikasi (ikon lonceng, realtime lewat WebSocket `/v1/ws`).
+Admin sekolah melihat **Sesi Presensi** dan **Rekap Presensi** per kelas
+di panel `/admin` (hanya baca).
+
+Push notification: worker memakai `PUSH_PROVIDER=log` (bawaan; hanya
+mencatat ke log). Pengiriman FCM sungguhan menunggu project Firebase
+(`FCM_PROJECT_ID`, service account lewat `GOOGLE_APPLICATION_CREDENTIALS`,
+dan konfigurasi Firebase di aplikasi).
