@@ -7,6 +7,7 @@ import '../../../core/ui/responsive.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/presentation/auth_cubit.dart';
 import '../../auth/presentation/role_labels.dart';
+import '../../guardians/presentation/parent_home.dart';
 import '../../notifications/presentation/notifications_cubit.dart';
 
 enum _MenuAction { changeSchool, logout }
@@ -112,8 +113,8 @@ class _RoleHome extends StatelessWidget {
       SchoolRole.parent => (
         'Beranda Orang Tua',
         Icons.family_restroom_outlined,
-        'Jadwal, tugas, perkembangan dan kehadiran anak akan tampil di sini '
-            'setelah sekolah menautkan akun Anda dengan akun anak.',
+        'Pilih anak untuk melihat jadwal, kehadiran, tugas, nilai dan '
+            'rapotnya.',
       ),
       SchoolRole.student => (
         'Beranda Siswa',
@@ -136,6 +137,10 @@ class _RoleHome extends StatelessWidget {
         Text('Halo, $name', style: theme.textTheme.titleMedium),
         const SizedBox(height: 12),
         Text(note, textAlign: TextAlign.center),
+        if (role == SchoolRole.parent) ...[
+          const SizedBox(height: 24),
+          const ParentHome(),
+        ],
         if (_scheduleLabel case final label?) ...[
           const SizedBox(height: 24),
           FilledButton.icon(

@@ -35,16 +35,23 @@ final class MyGradesLoaded extends MyGradesState {
 
 /// The student's scores per subject in one term (default: the current one).
 class MyGradesCubit extends Cubit<MyGradesState> {
-  MyGradesCubit(this._api) : super(const MyGradesLoading());
+  MyGradesCubit(this._api, {this.studentId}) : super(const MyGradesLoading());
 
   final GradesApi _api;
+
+  /// A linked child (parents); null for the caller.
+  final String? studentId;
   String? _termId;
 
   Future<void> load({String? termId}) async {
     _termId = termId ?? _termId;
     emit(const MyGradesLoading());
     try {
-      emit(MyGradesLoaded(await _api.myGrades(termId: _termId)));
+      emit(
+        MyGradesLoaded(
+          await _api.myGrades(termId: _termId, studentId: studentId),
+        ),
+      );
     } on GradeException catch (e) {
       emit(MyGradesFailed(e.failure));
     }

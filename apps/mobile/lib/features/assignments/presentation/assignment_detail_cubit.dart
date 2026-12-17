@@ -38,7 +38,11 @@ final class DetailLoaded extends AssignmentDetailState {
 }
 
 class AssignmentDetailCubit extends Cubit<AssignmentDetailState> {
-  AssignmentDetailCubit(this._api, this.id) : super(const DetailLoading());
+  AssignmentDetailCubit(this._api, this.id, {this.studentId})
+    : super(const DetailLoading());
+
+  /// A linked child (parents, read only); null for the caller.
+  final String? studentId;
 
   final AssignmentsApi _api;
   final String id;
@@ -46,7 +50,7 @@ class AssignmentDetailCubit extends Cubit<AssignmentDetailState> {
   Future<void> load() async {
     if (state is! DetailLoaded) emit(const DetailLoading());
     try {
-      emit(DetailLoaded(await _api.detail(id)));
+      emit(DetailLoaded(await _api.detail(id, studentId: studentId)));
     } on AssignmentException catch (e) {
       emit(DetailFailed(e.failure));
     }

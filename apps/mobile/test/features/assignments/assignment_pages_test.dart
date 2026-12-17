@@ -144,6 +144,21 @@ void main() {
   });
 
   group('detail', () {
+    testWidgets('a parent sees the child view read only, without files', (
+      tester,
+    ) async {
+      when(() => api.detail('tugas-1', studentId: 'c1'))
+          .thenAnswer((_) async => AssignmentDetail.fromJson(detailJson()));
+      await tester.pumpWidget(
+        app(AssignmentDetailPage(id: 'tugas-1', now: _now, studentId: 'c1')),
+      );
+      await settle(tester);
+      expect(find.text('Matematika · Kelas X-1'), findsOneWidget);
+      expect(find.text('Pengumpulan anak'), findsOneWidget);
+      expect(find.text('Soal Bab 1 - Persamaan Linear.pdf'), findsNothing);
+      expect(find.byKey(const Key('submit')), findsNothing);
+    });
+
     testWidgets('student without submission can submit', (tester) async {
       stubDetail(detailJson());
       await tester.pumpWidget(

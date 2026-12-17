@@ -1,6 +1,8 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:edutracer/features/auth/data/auth_models.dart';
 import 'package:edutracer/features/auth/presentation/auth_cubit.dart';
+import 'package:edutracer/features/guardians/data/guardian_models.dart';
+import 'package:edutracer/features/guardians/data/guardians_api.dart';
 import 'package:edutracer/features/home/presentation/home_page.dart';
 import 'package:edutracer/features/notifications/presentation/notifications_cubit.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +16,8 @@ class _MockAuth extends MockCubit<AuthState> implements AuthCubit {}
 
 class _MockNotifications extends MockCubit<NotificationsState>
     implements NotificationsCubit {}
+
+class _MockGuardians extends Mock implements GuardiansApi {}
 
 Me _me(List<SchoolRole> roles) => Me(
   id: 'u1',
@@ -31,14 +35,28 @@ Me _me(List<SchoolRole> roles) => Me(
   ],
 );
 
+const children = [
+  Child(
+    id: 'c1',
+    name: 'Anak Pertama Dengan Nama Yang Sangat Panjang Sekali',
+    relationship: Relationship.mother,
+    className: 'XII IPA 1',
+  ),
+  Child(id: 'c2', name: 'Budi', relationship: Relationship.mother),
+  Child(id: 'c3', name: 'Citra', relationship: Relationship.mother),
+];
+
 /// Safe-area and responsive checks of the role homes on every test device.
 void main() {
   late _MockAuth auth;
   late _MockNotifications notifications;
+  late _MockGuardians guardians;
 
   setUp(() {
     auth = _MockAuth();
     notifications = _MockNotifications();
+    guardians = _MockGuardians();
+    when(() => guardians.children()).thenAnswer((_) async => children);
     when(() => notifications.state)
         .thenReturn(const NotificationsState(unreadCount: 120));
   });
@@ -46,12 +64,15 @@ void main() {
   Future<void> pump(WidgetTester tester, Me me) async {
     when(() => auth.state).thenReturn(Authenticated(me));
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<AuthCubit>.value(value: auth),
-          BlocProvider<NotificationsCubit>.value(value: notifications),
-        ],
-        child: const MaterialApp(home: HomePage()),
+      RepositoryProvider<GuardiansApi>.value(
+        value: guardians,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthCubit>.value(value: auth),
+            BlocProvider<NotificationsCubit>.value(value: notifications),
+          ],
+          child: const MaterialApp(home: HomePage()),
+        ),
       ),
     );
   }
@@ -74,6 +95,7 @@ void main() {
       testWidgets('$label home fits a ${device.name}', (tester) async {
         useDevice(tester, device);
         await pump(tester, _me(roles));
+        await tester.pumpAndSettle();
         expectNoOverflow(tester);
         // The last action can be scrolled into the safe area.
         final buttons = find.byWidgetPredicate((w) => w is ButtonStyleButton);

@@ -38,15 +38,19 @@ final class MyAttendanceLoaded extends MyAttendanceState {
 
 /// The student's recap (active year) and latest records.
 class MyAttendanceCubit extends Cubit<MyAttendanceState> {
-  MyAttendanceCubit(this._api) : super(const MyAttendanceLoading());
+  MyAttendanceCubit(this._api, {this.studentId})
+    : super(const MyAttendanceLoading());
 
   final AttendanceApi _api;
+
+  /// A linked child (parents); null for the caller.
+  final String? studentId;
 
   Future<void> load() async {
     emit(const MyAttendanceLoading());
     try {
-      final recap = _api.myRecap();
-      final records = _api.myRecords();
+      final recap = _api.myRecap(studentId: studentId);
+      final records = _api.myRecords(studentId: studentId);
       emit(MyAttendanceLoaded(await recap, await records));
     } on AttendanceException catch (e) {
       emit(MyAttendanceFailed(e.failure));
@@ -54,17 +58,23 @@ class MyAttendanceCubit extends Cubit<MyAttendanceState> {
   }
 }
 
-/// "Kehadiran saya": counts per status and the latest records.
+/// "Kehadiran saya": counts per status and the latest records (or a linked
+/// child's, "Kehadiran anak", with [studentId]).
 class MyAttendancePage extends StatelessWidget {
-  const MyAttendancePage({super.key});
+  const MyAttendancePage({super.key, this.studentId});
+
+  final String? studentId;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) =>
-          MyAttendanceCubit(context.read<AttendanceApi>())..load(),
+          MyAttendanceCubit(context.read<AttendanceApi>(), studentId: studentId)
+            ..load(),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Kehadiran Saya')),
+        appBar: AppBar(
+          title: Text(studentId == null ? 'Kehadiran Saya' : 'Kehadiran Anak'),
+        ),
         body: BlocBuilder<MyAttendanceCubit, MyAttendanceState>(
           builder: (context, state) => ResponsiveBody(
             child: switch (state) {

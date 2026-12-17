@@ -53,9 +53,12 @@ abstract class _LoaderState<W extends StatefulWidget, T> extends State<W> {
   }
 }
 
-/// "Rapot": the student's published report cards, newest term first.
+/// "Rapot": the student's (or a linked child's, [studentId]) published
+/// report cards, newest term first.
 class ReportCardsPage extends StatefulWidget {
-  const ReportCardsPage({super.key});
+  const ReportCardsPage({super.key, this.studentId});
+
+  final String? studentId;
 
   @override
   State<ReportCardsPage> createState() => _ReportCardsPageState();
@@ -64,11 +67,14 @@ class ReportCardsPage extends StatefulWidget {
 class _ReportCardsPageState
     extends _LoaderState<ReportCardsPage, List<ReportCard>> {
   @override
-  Future<List<ReportCard>> fetch(GradesApi api) => api.reportCards();
+  Future<List<ReportCard>> fetch(GradesApi api) =>
+      api.reportCards(studentId: widget.studentId);
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Rapot')),
+    appBar: AppBar(
+      title: Text(widget.studentId == null ? 'Rapot' : 'Rapot Anak'),
+    ),
     body: ResponsiveBody(child: content()),
   );
 

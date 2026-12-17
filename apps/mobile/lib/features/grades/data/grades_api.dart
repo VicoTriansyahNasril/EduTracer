@@ -168,16 +168,21 @@ class GradesApi {
     return GradeItemDetail.fromJson(res.data!);
   });
 
-  Future<MyGrades> myGrades({String? termId}) => _call(() async {
-    final res = await _dio.get<Map<String, Object?>>(
-      '/v1/me/grades',
-      queryParameters: {'term_id': ?termId},
-    );
-    return MyGrades.fromJson(res.data!);
-  });
+  /// The caller's grades, or a linked child's ([studentId], parents).
+  Future<MyGrades> myGrades({String? termId, String? studentId}) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, Object?>>(
+          '/v1/me/grades',
+          queryParameters: {'term_id': ?termId, 'student_id': ?studentId},
+        );
+        return MyGrades.fromJson(res.data!);
+      });
 
-  Future<List<ReportCard>> reportCards() => _call(() async {
-    final res = await _dio.get<List<Object?>>('/v1/report-cards');
+  Future<List<ReportCard>> reportCards({String? studentId}) => _call(() async {
+    final res = await _dio.get<List<Object?>>(
+      '/v1/report-cards',
+      queryParameters: {'student_id': ?studentId},
+    );
     return [
       for (final r in res.data!)
         ReportCard.fromJson(r! as Map<String, Object?>),

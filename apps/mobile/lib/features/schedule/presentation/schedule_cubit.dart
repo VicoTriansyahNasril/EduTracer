@@ -36,15 +36,19 @@ final class ScheduleError extends ScheduleState {
 
 /// Loads one role's weekly schedule; a page never mixes roles.
 class ScheduleCubit extends Cubit<ScheduleState> {
-  ScheduleCubit(this._api, this.role) : super(const ScheduleLoading());
+  ScheduleCubit(this._api, this.role, {this.studentId})
+    : super(const ScheduleLoading());
 
   final ScheduleApi _api;
   final SchoolRole role;
 
+  /// A linked child (parents); null for the caller's own schedule.
+  final String? studentId;
+
   Future<void> load() async {
     emit(const ScheduleLoading());
     try {
-      emit(ScheduleLoaded(await _api.weekly(role)));
+      emit(ScheduleLoaded(await _api.weekly(role, studentId: studentId)));
     } on ScheduleException catch (e) {
       emit(ScheduleError(e.failure));
     }

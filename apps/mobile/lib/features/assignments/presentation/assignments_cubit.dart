@@ -41,14 +41,18 @@ final class AssignmentsLoaded extends AssignmentsState {
 
 /// Assignments the user may see, newest first, with paging.
 class AssignmentsCubit extends Cubit<AssignmentsState> {
-  AssignmentsCubit(this._api) : super(const AssignmentsLoading());
+  AssignmentsCubit(this._api, {this.studentId})
+    : super(const AssignmentsLoading());
 
   final AssignmentsApi _api;
+
+  /// A linked child (parents); null for the caller.
+  final String? studentId;
 
   Future<void> load() async {
     emit(const AssignmentsLoading());
     try {
-      final page = await _api.list();
+      final page = await _api.list(studentId: studentId);
       emit(AssignmentsLoaded(page.items, nextCursor: page.nextCursor));
     } on AssignmentException catch (e) {
       emit(AssignmentsFailed(e.failure));
@@ -70,7 +74,10 @@ class AssignmentsCubit extends Cubit<AssignmentsState> {
       ),
     );
     try {
-      final page = await _api.list(cursor: current.nextCursor);
+      final page = await _api.list(
+        cursor: current.nextCursor,
+        studentId: studentId,
+      );
       emit(
         AssignmentsLoaded([
           ...current.items,

@@ -14,9 +14,17 @@ import 'attachment_tile.dart';
 /// button) or "Tugas Saya" (students: their classes' assignments with their
 /// progress).
 class AssignmentsPage extends StatelessWidget {
-  const AssignmentsPage({super.key, required this.role, this.now});
+  const AssignmentsPage({
+    super.key,
+    required this.role,
+    this.now,
+    this.studentId,
+  });
 
   final SchoolRole role;
+
+  /// A linked child's assignments (parents, read only).
+  final String? studentId;
 
   /// Defaults to the current time; injectable for tests.
   final DateTime? now;
@@ -29,10 +37,13 @@ class AssignmentsPage extends StatelessWidget {
     final teacher = role != SchoolRole.student;
     return BlocProvider(
       create: (context) =>
-          AssignmentsCubit(context.read<AssignmentsApi>())..load(),
+          AssignmentsCubit(context.read<AssignmentsApi>(), studentId: studentId)
+            ..load(),
       child: Builder(
         builder: (context) => Scaffold(
-          appBar: AppBar(title: Text(titleFor(role))),
+          appBar: AppBar(
+            title: Text(studentId == null ? titleFor(role) : 'Tugas Anak'),
+          ),
           floatingActionButton: teacher
               ? FloatingActionButton.extended(
                   onPressed: () async {
@@ -150,7 +161,12 @@ class _Tile extends StatelessWidget {
       isThreeLine: true,
       trailing: trailing,
       onTap: () async {
-        await context.push(Routes.assignment(a.id));
+        await context.push(
+          Routes.assignment(
+            a.id,
+            studentId: context.read<AssignmentsCubit>().studentId,
+          ),
+        );
         if (context.mounted) await context.read<AssignmentsCubit>().load();
       },
     );

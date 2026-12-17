@@ -11,18 +11,23 @@ import 'my_grades_cubit.dart';
 
 /// "Nilai saya": the student's averages and scores per subject in a term.
 class MyGradesPage extends StatelessWidget {
-  const MyGradesPage({super.key});
+  const MyGradesPage({super.key, this.studentId});
+
+  /// A linked child's grades (parents).
+  final String? studentId;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (context) => MyGradesCubit(context.read<GradesApi>())..load(),
+    create: (context) =>
+        MyGradesCubit(context.read<GradesApi>(), studentId: studentId)..load(),
     child: Scaffold(
       appBar: AppBar(
-        title: const Text('Nilai Saya'),
+        title: Text(studentId == null ? 'Nilai Saya' : 'Nilai Anak'),
         actions: [
           IconButton(
             tooltip: 'Rapot',
-            onPressed: () => context.push(Routes.reportCards),
+            onPressed: () =>
+                context.push(Routes.reportCardsOf(studentId: studentId)),
             icon: const Icon(Icons.description_outlined),
           ),
         ],

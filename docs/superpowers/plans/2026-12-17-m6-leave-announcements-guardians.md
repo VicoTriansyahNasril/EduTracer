@@ -103,7 +103,7 @@ Parent self-service unlink (admins revoke); invites delivered by email/SMS (admi
 
 ### Task 7: Mobile — parent home, link child, child views
 
-- [ ] Children API + cubit, link page, parent home with child chips, student screens accept `studentId` (schedule, attendance, assignments, grades, report cards); widget + layout tests; commit `feat(mobile): link children and follow them as a parent`.
+- [x] Children API + cubit, link page, parent home with child chips, student screens accept `studentId` (schedule, attendance, assignments, grades, report cards); widget + layout tests; commit `feat(mobile): link children and follow them as a parent`.
 
 ### Task 8: Mobile — leave requests and announcements
 

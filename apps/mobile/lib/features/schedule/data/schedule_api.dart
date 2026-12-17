@@ -20,12 +20,13 @@ class ScheduleApi {
 
   final Dio _dio;
 
-  /// The caller's weekly schedule as [role] (`teacher` or `student`).
-  Future<WeeklySchedule> weekly(SchoolRole role) async {
+  /// The caller's weekly schedule as [role] (`teacher` or `student`), or a
+  /// linked child's ([studentId], parents).
+  Future<WeeklySchedule> weekly(SchoolRole role, {String? studentId}) async {
     try {
       final res = await _dio.get<Map<String, Object?>>(
         '/v1/schedule',
-        queryParameters: {'as': role.wire},
+        queryParameters: {'as': role.wire, 'student_id': ?studentId},
       );
       return WeeklySchedule.fromJson(res.data!);
     } on DioException catch (e) {

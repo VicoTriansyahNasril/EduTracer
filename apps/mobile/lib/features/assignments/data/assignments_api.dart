@@ -76,18 +76,24 @@ class AssignmentsApi {
     ];
   });
 
-  Future<AssignmentPage> list({String? cursor}) => _call(() async {
-    final res = await _dio.get<Map<String, Object?>>(
-      '/v1/assignments',
-      queryParameters: {'cursor': ?cursor},
-    );
-    return AssignmentPage.fromJson(res.data!);
-  });
+  /// Visible assignments, or a linked child's ([studentId], parents).
+  Future<AssignmentPage> list({String? cursor, String? studentId}) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, Object?>>(
+          '/v1/assignments',
+          queryParameters: {'cursor': ?cursor, 'student_id': ?studentId},
+        );
+        return AssignmentPage.fromJson(res.data!);
+      });
 
-  Future<AssignmentDetail> detail(String id) => _call(() async {
-    final res = await _dio.get<Map<String, Object?>>('/v1/assignments/$id');
-    return AssignmentDetail.fromJson(res.data!);
-  });
+  Future<AssignmentDetail> detail(String id, {String? studentId}) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, Object?>>(
+          '/v1/assignments/$id',
+          queryParameters: {'student_id': ?studentId},
+        );
+        return AssignmentDetail.fromJson(res.data!);
+      });
 
   Future<AssignmentDetail> create(AssignmentDraft draft) => _call(() async {
     final res = await _dio.post<Map<String, Object?>>(

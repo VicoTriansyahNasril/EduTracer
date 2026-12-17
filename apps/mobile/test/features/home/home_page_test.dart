@@ -1,6 +1,8 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:edutracer/features/auth/data/auth_models.dart';
 import 'package:edutracer/features/auth/presentation/auth_cubit.dart';
+import 'package:edutracer/features/guardians/data/guardian_models.dart';
+import 'package:edutracer/features/guardians/data/guardians_api.dart';
 import 'package:edutracer/features/home/presentation/home_page.dart';
 import 'package:edutracer/features/notifications/presentation/notifications_cubit.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +15,8 @@ class _MockAuth extends MockCubit<AuthState> implements AuthCubit {}
 
 class _MockNotifications extends MockCubit<NotificationsState>
     implements NotificationsCubit {}
+
+class _MockGuardians extends Mock implements GuardiansApi {}
 
 Me _me(List<SchoolRole> roles, {bool twoSchools = false}) => Me(
   id: 'u1',
@@ -32,13 +36,18 @@ Me _me(List<SchoolRole> roles, {bool twoSchools = false}) => Me(
   ],
 );
 
+var children = <Child>[];
+
 void main() {
   late _MockAuth auth;
   late _MockNotifications notifications;
+  late _MockGuardians guardians;
 
   setUp(() {
     auth = _MockAuth();
     notifications = _MockNotifications();
+    guardians = _MockGuardians();
+    when(() => guardians.children()).thenAnswer((_) async => children);
     when(() => notifications.state)
         .thenReturn(const NotificationsState(unreadCount: 3));
     when(() => auth.logout()).thenAnswer((_) async {});
@@ -47,12 +56,15 @@ void main() {
   Future<void> pump(WidgetTester tester, Me me) async {
     when(() => auth.state).thenReturn(Authenticated(me));
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<AuthCubit>.value(value: auth),
-          BlocProvider<NotificationsCubit>.value(value: notifications),
-        ],
-        child: const MaterialApp(home: HomePage()),
+      RepositoryProvider<GuardiansApi>.value(
+        value: guardians,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthCubit>.value(value: auth),
+            BlocProvider<NotificationsCubit>.value(value: notifications),
+          ],
+          child: const MaterialApp(home: HomePage()),
+        ),
       ),
     );
   }
@@ -85,8 +97,11 @@ void main() {
   });
 
   testWidgets('parent home explains the missing child link', (tester) async {
+    children = [];
     await pump(tester, _me([SchoolRole.parent]));
-    expect(find.textContaining('menautkan akun Anda'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Belum ada anak yang tertaut'), findsOneWidget);
+    expect(find.text('Tautkan anak'), findsOneWidget);
     expect(find.text('Jadwal mengajar'), findsNothing);
     expect(find.text('Jadwal pelajaran'), findsNothing);
   });
@@ -103,12 +118,15 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<AuthCubit>.value(value: auth),
-          BlocProvider<NotificationsCubit>.value(value: notifications),
-        ],
-        child: MaterialApp.router(routerConfig: router),
+      RepositoryProvider<GuardiansApi>.value(
+        value: guardians,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthCubit>.value(value: auth),
+            BlocProvider<NotificationsCubit>.value(value: notifications),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
       ),
     );
 

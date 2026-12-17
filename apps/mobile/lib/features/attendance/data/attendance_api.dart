@@ -106,16 +106,21 @@ class AttendanceApi {
     return ScanResult.fromJson(res.data!);
   });
 
-  Future<MyRecordPage> myRecords({String? cursor}) => _call(() async {
-    final res = await _dio.get<Map<String, Object?>>(
-      '/v1/attendance/me/records',
-      queryParameters: {'cursor': ?cursor},
-    );
-    return MyRecordPage.fromJson(res.data!);
-  });
+  /// The caller's records, or a linked child's ([studentId], parents).
+  Future<MyRecordPage> myRecords({String? cursor, String? studentId}) =>
+      _call(() async {
+        final res = await _dio.get<Map<String, Object?>>(
+          '/v1/attendance/me/records',
+          queryParameters: {'cursor': ?cursor, 'student_id': ?studentId},
+        );
+        return MyRecordPage.fromJson(res.data!);
+      });
 
-  Future<StatusCounts> myRecap() => _call(() async {
-    final res = await _dio.get<Map<String, Object?>>('/v1/attendance/me/recap');
+  Future<StatusCounts> myRecap({String? studentId}) => _call(() async {
+    final res = await _dio.get<Map<String, Object?>>(
+      '/v1/attendance/me/recap',
+      queryParameters: {'student_id': ?studentId},
+    );
     return StatusCounts.fromJson(res.data!['counts']! as Map<String, Object?>);
   });
 

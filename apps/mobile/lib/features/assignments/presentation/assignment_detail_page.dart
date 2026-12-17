@@ -13,16 +13,27 @@ import 'attachment_tile.dart';
 /// One assignment. Students see their submission / grade and submit;
 /// teachers see counts, open the submissions and (managers) edit/delete.
 class AssignmentDetailPage extends StatelessWidget {
-  const AssignmentDetailPage({super.key, required this.id, this.now});
+  const AssignmentDetailPage({
+    super.key,
+    required this.id,
+    this.now,
+    this.studentId,
+  });
 
   final String id;
   final DateTime? now;
 
+  /// A linked child's view (parents): read only, without files.
+  final String? studentId;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) =>
-          AssignmentDetailCubit(context.read<AssignmentsApi>(), id)..load(),
+      create: (context) => AssignmentDetailCubit(
+        context.read<AssignmentsApi>(),
+        id,
+        studentId: studentId,
+      )..load(),
       child: BlocConsumer<AssignmentDetailCubit, AssignmentDetailState>(
         listener: (context, state) {
           if (state is! DetailLoaded) return;
@@ -74,10 +85,14 @@ class AssignmentDetailPage extends StatelessWidget {
               ),
               DetailLoaded(:final detail) => ResponsiveBody(
                 bottom: false,
-                child: _Body(detail: detail, now: time),
+                child: _Body(
+                  detail: detail,
+                  now: time,
+                  child: studentId != null,
+                ),
               ),
             },
-            bottomNavigationBar: detail == null
+            bottomNavigationBar: detail == null || studentId != null
                 ? null
                 : _actions(context, detail, time),
           );
@@ -145,10 +160,13 @@ class AssignmentDetailPage extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.detail, required this.now});
+  const _Body({required this.detail, required this.now, required this.child});
 
   final AssignmentDetail detail;
   final DateTime now;
+
+  /// A parent following a child: files are not downloadable.
+  final bool child;
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +200,7 @@ class _Body extends StatelessWidget {
           const SizedBox(height: 16),
           SelectableText(text),
         ],
-        if (detail.attachments.isNotEmpty) ...[
+        if (detail.attachments.isNotEmpty && !child) ...[
           const SizedBox(height: 16),
           Text('Lampiran', style: theme.textTheme.titleMedium),
           for (final f in detail.attachments) AttachmentTile(attachment: f),
@@ -206,7 +224,7 @@ class _Body extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Pengumpulan saya',
+                  child ? 'Pengumpulan anak' : 'Pengumpulan saya',
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -220,7 +238,8 @@ class _Body extends StatelessWidget {
               const SizedBox(height: 8),
               Text(note),
             ],
-            for (final f in mine.attachments) AttachmentTile(attachment: f),
+            if (!child)
+              for (final f in mine.attachments) AttachmentTile(attachment: f),
             if (mine.isGraded) ...[
               const SizedBox(height: 8),
               Card(

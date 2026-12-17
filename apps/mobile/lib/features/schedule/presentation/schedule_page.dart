@@ -12,9 +12,17 @@ import 'schedule_cubit.dart';
 /// student ("Jadwal Pelajaran"). Tabs Senin–Sabtu, plus Minggu when it has
 /// slots; opens on [today].
 class SchedulePage extends StatelessWidget {
-  const SchedulePage({super.key, required this.role, this.today});
+  const SchedulePage({
+    super.key,
+    required this.role,
+    this.today,
+    this.studentId,
+  });
 
   final SchoolRole role;
+
+  /// A linked child's schedule (parents); read only.
+  final String? studentId;
 
   /// Defaults to the current day; injectable for tests.
   final Weekday? today;
@@ -26,7 +34,8 @@ class SchedulePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) =>
-          ScheduleCubit(context.read<ScheduleApi>(), role)..load(),
+          ScheduleCubit(context.read<ScheduleApi>(), role, studentId: studentId)
+            ..load(),
       child: Scaffold(
         appBar: AppBar(title: Text(titleFor(role))),
         // SafeArea + max width: tabs and slots stay clear of notches, side
