@@ -1,0 +1,22 @@
+[package]
+name = "objstore"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+aws-lc-rs = "1.20"
+chrono = { version = "0.4.46", features = ["serde"] }
+hex = "0.4.3"
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
+utoipa = { version = "6.0.0", optional = true, features = ["chrono"] }
+
+[features]
+# Derives utoipa::ToSchema for API documentation.
+openapi = ["dep:utoipa"]
+
+[lints]
+workspace = true

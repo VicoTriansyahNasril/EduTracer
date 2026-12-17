@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["api", "worker", "domain"]
+members = ["api", "worker", "domain", "objstore"]
 
 [workspace.package]
 edition = "2024"

@@ -68,6 +68,7 @@ dependencies = [
  "hex",
  "http-body-util",
  "jsonwebtoken",
+ "objstore",
  "rand 0.10.5",
  "redis",
  "serde",
@@ -1309,6 +1310,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7216bd11cbda54ccabcab84d523dc93b858ec75ecfb3a7d89513fa22464da396"
 dependencies = [
  "objc2-core-foundation",
+]
+
+[[package]]
+name = "objstore"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-lc-rs",
+ "chrono",
+ "hex",
+ "serde",
+ "thiserror",
+ "utoipa",
 ]
 
 [[package]]

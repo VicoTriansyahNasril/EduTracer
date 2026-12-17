@@ -217,6 +217,82 @@ db_enum!(
     }
 );
 
+db_enum!(
+    /// `grade_items.kind`: Tugas, Kuis, UTS, UAS.
+    GradeKind {
+        Assignment => "assignment",
+        Quiz => "quiz",
+        Midterm => "midterm",
+        Final => "final",
+    }
+);
+
+impl GradeKind {
+    /// Indonesian label (report cards, notifications).
+    pub fn label_id(self) -> &'static str {
+        match self {
+            GradeKind::Assignment => "Tugas",
+            GradeKind::Quiz => "Kuis",
+            GradeKind::Midterm => "UTS",
+            GradeKind::Final => "UAS",
+        }
+    }
+}
+
+db_enum!(
+    /// `report_cards.status`: Draf, Terbit.
+    ReportCardStatus {
+        Draft => "draft",
+        Published => "published",
+    }
+);
+
+/// Grade arithmetic shared by the API (live view) and the worker (report
+/// card snapshot), so both always agree.
+pub mod grading {
+    /// One scored item: `score` out of `max_score`, weighted by `weight`.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct Scored {
+        pub score: i32,
+        pub max_score: i32,
+        pub weight: i32,
+    }
+
+    /// Weighted average on a 0–100 scale, rounded to 2 decimals:
+    /// `Σ(weight · score / max_score) / Σ weight · 100`. Items with a
+    /// non-positive `max_score` or `weight` are ignored; `None` without
+    /// any usable item.
+    pub fn weighted_average(items: &[Scored]) -> Option<f64> {
+        let mut total = 0.0;
+        let mut weights = 0.0;
+        for i in items.iter().filter(|i| i.max_score > 0 && i.weight > 0) {
+            total += f64::from(i.weight) * f64::from(i.score) / f64::from(i.max_score);
+            weights += f64::from(i.weight);
+        }
+        (weights > 0.0).then(|| round2(total / weights * 100.0))
+    }
+
+    /// Mean of the subject averages that exist, rounded to 2 decimals.
+    pub fn overall_average(subjects: &[Option<f64>]) -> Option<f64> {
+        let values: Vec<f64> = subjects.iter().flatten().copied().collect();
+        (!values.is_empty()).then(|| round2(values.iter().sum::<f64>() / values.len() as f64))
+    }
+
+    pub fn round2(v: f64) -> f64 {
+        (v * 100.0).round() / 100.0
+    }
+}
+
+/// Payload of a [`job_kind::REPORT_CARD_RENDER`] job (written by Laravel).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportCardRender {
+    pub report_card_id: Uuid,
+    /// Recompute the snapshot even when the card is published (set when
+    /// publishing); drafts are always recomputed.
+    #[serde(default)]
+    pub refresh: bool,
+}
+
 /// One push message for one user.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PushItem {
@@ -280,6 +356,44 @@ mod tests {
             assert_eq!(p.as_str().parse::<AttachmentPurpose>(), Ok(*p));
         }
         assert_eq!(AttendanceStatus::Excused.label_id(), "Izin");
+    }
+
+    #[test]
+    fn grade_enums_round_trip_through_strings() {
+        for k in GradeKind::ALL {
+            assert_eq!(k.as_str().parse::<GradeKind>(), Ok(*k));
+        }
+        for s in ReportCardStatus::ALL {
+            assert_eq!(s.as_str().parse::<ReportCardStatus>(), Ok(*s));
+        }
+        assert_eq!(GradeKind::Midterm.label_id(), "UTS");
+        assert!("exam".parse::<GradeKind>().is_err());
+    }
+
+    #[test]
+    fn weighted_average_follows_weights_and_scales() {
+        use grading::{Scored, overall_average, weighted_average};
+        assert_eq!(weighted_average(&[]), None);
+        let s = |score, max_score, weight| Scored {
+            score,
+            max_score,
+            weight,
+        };
+        assert_eq!(weighted_average(&[s(80, 100, 1)]), Some(80.0));
+        // 1·(8/10) + 2·(45/50) = 0.8 + 1.8 = 2.6 / 3 = 86.666… → 86.67
+        assert_eq!(weighted_average(&[s(8, 10, 1), s(45, 50, 2)]), Some(86.67));
+        // Unusable items are ignored instead of dividing by zero.
+        assert_eq!(weighted_average(&[s(5, 0, 1), s(70, 100, 0)]), None);
+        assert_eq!(weighted_average(&[s(5, 0, 1), s(70, 100, 3)]), Some(70.0));
+        assert_eq!(overall_average(&[Some(80.0), None, Some(91.0)]), Some(85.5));
+        assert_eq!(overall_average(&[None]), None);
+    }
+
+    #[test]
+    fn render_payload_defaults_refresh() {
+        let p: ReportCardRender =
+            serde_json::from_value(serde_json::json!({"report_card_id": Uuid::nil()})).unwrap();
+        assert!(!p.refresh);
     }
 
     #[test]

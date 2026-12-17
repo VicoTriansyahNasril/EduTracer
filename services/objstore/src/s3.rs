@@ -387,6 +387,28 @@ mod tests {
         assert!(req.headers.is_empty());
     }
 
+    /// Shared with apps/admin `tests/Unit/S3PresignerTest.php` (PHP presigner).
+    #[test]
+    fn get_url_matches_the_shared_vector() {
+        let req = presigner("http://localhost:9100")
+            .presign_get(
+                "s1/report_card/c1/v1.pdf",
+                "rapot-sari-ganjil.pdf",
+                Duration::from_secs(900),
+                now(),
+            )
+            .unwrap();
+        assert_eq!(
+            req.url,
+            "http://localhost:9100/edutracer/s1/report_card/c1/v1.pdf\
+             ?X-Amz-Algorithm=AWS4-HMAC-SHA256\
+             &X-Amz-Credential=change-me-access%2F20261217%2Fus-east-1%2Fs3%2Faws4_request\
+             &X-Amz-Date=20261217T083000Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host\
+             &response-content-disposition=attachment%3B%20filename%3D%22rapot-sari-ganjil.pdf%22%3B%20filename%2A%3DUTF-8%27%27rapot-sari-ganjil.pdf\
+             &X-Amz-Signature=483dfe24b46514c475727e243328af846306cc492c34d3bca0694f2c393e1ba3"
+        );
+    }
+
     #[test]
     fn ttl_is_clamped_to_seven_days() {
         let p = presigner("http://localhost:9100");
