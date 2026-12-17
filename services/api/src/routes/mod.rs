@@ -6,6 +6,7 @@ pub mod grades;
 pub mod health;
 pub mod me;
 pub mod notifications;
+pub mod report_cards;
 pub mod school;
 pub mod uploads;
 pub mod v1;

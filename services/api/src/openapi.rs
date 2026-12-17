@@ -5,8 +5,8 @@ use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
 use crate::notifications::Notification;
 use crate::routes::{
-    academic, assignments, attendance, auth, grades, health, me, notifications, school, uploads,
-    v1, ws,
+    academic, assignments, attendance, auth, grades, health, me, notifications, report_cards,
+    school, uploads, v1, ws,
 };
 use crate::storage::PresignedRequest;
 
@@ -31,6 +31,7 @@ use crate::storage::PresignedRequest;
         assignments::grade,
         grades::list_items, grades::create_item, grades::item_detail, grades::update_item,
         grades::delete_item, grades::save_grades, grades::sync_item, grades::my_grades,
+        report_cards::list, report_cards::detail, report_cards::download,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
@@ -59,6 +60,8 @@ use crate::storage::PresignedRequest;
         domain::GradeKind, grades::GradeItem, grades::GradeEntry, grades::GradeItemDetail,
         grades::CreateGradeItemRequest, grades::UpdateGradeItemRequest, grades::ScoreInput,
         grades::SaveGradesRequest, grades::MyGradeItem, grades::SubjectGrades, grades::MyGrades,
+        report_cards::ReportCard, domain::ReportCardStatus, domain::report_card::Snapshot,
+        domain::report_card::SubjectScore, domain::report_card::AttendanceCounts,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -70,7 +73,7 @@ use crate::storage::PresignedRequest;
         (name = "notifications", description = "Notification history and push devices"),
         (name = "realtime", description = "WebSocket event stream"),
         (name = "assignments", description = "Assignments, submissions and grading"),
-        (name = "grades", description = "Grade items, score entry and students' grades"),
+        (name = "grades", description = "Grade items, score entry, students' grades and report cards"),
         (name = "files", description = "Attachment uploads and downloads via presigned object-storage URLs"),
     )
 )]

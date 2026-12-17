@@ -283,6 +283,59 @@ pub mod grading {
     }
 }
 
+/// The frozen content of a report card (`report_cards.data`), computed by
+/// the worker and read by the API and the admin panel.
+pub mod report_card {
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+    #[cfg_attr(feature = "openapi", schema(as = ReportCardData))]
+    pub struct Snapshot {
+        pub school_name: String,
+        pub student_name: String,
+        pub class_name: String,
+        pub academic_year: String,
+        pub term_name: String,
+        /// `YYYY-MM-DD`.
+        pub term_starts_on: String,
+        pub term_ends_on: String,
+        pub homeroom_teacher: Option<String>,
+        pub subjects: Vec<SubjectScore>,
+        /// Mean of the subject averages (0–100, 2 decimals).
+        pub average: Option<f64>,
+        /// Attendance records over the term's dates.
+        pub attendance: AttendanceCounts,
+        pub homeroom_note: Option<String>,
+        /// RFC 3339 time the snapshot was computed.
+        pub generated_at: String,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+    #[cfg_attr(feature = "openapi", schema(as = ReportCardSubject))]
+    pub struct SubjectScore {
+        pub code: String,
+        pub name: String,
+        pub teacher: Option<String>,
+        /// Weighted average (0–100, 2 decimals); `null` without scores.
+        pub average: Option<f64>,
+        /// Scored items behind the average.
+        pub items: i64,
+    }
+
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+    #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+    #[cfg_attr(feature = "openapi", schema(as = ReportCardAttendance))]
+    pub struct AttendanceCounts {
+        pub present: i64,
+        pub late: i64,
+        pub sick: i64,
+        pub excused: i64,
+        pub absent: i64,
+    }
+}
+
 /// Payload of a [`job_kind::REPORT_CARD_RENDER`] job (written by Laravel).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReportCardRender {

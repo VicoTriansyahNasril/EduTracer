@@ -2696,6 +2696,181 @@
         ]
       }
     },
+    "/v1/report-cards": {
+      "get": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "The caller's published report cards (students).",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "Published report cards, newest term first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportCard"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/report-cards/{id}": {
+      "get": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "One published report card.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Report card id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Report card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCard"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not published or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/report-cards/{id}/download": {
+      "get": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "Presigned download of the report card PDF.",
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Report card id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Presigned GET request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignedRequest"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not published or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "pdf-not-ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "storage-not-configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/schedule": {
       "get": {
         "tags": [
@@ -4488,6 +4663,206 @@
           }
         }
       },
+      "ReportCard": {
+        "type": "object",
+        "required": [
+          "id",
+          "student_id",
+          "term",
+          "class",
+          "status",
+          "pdf_ready"
+        ],
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/ClassRef"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReportCardData",
+                "description": "Snapshot of averages and attendance; `null` until first rendered."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pdf_ready": {
+            "type": "boolean",
+            "description": "The PDF exists and can be downloaded."
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportCardStatus"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "term": {
+            "$ref": "#/components/schemas/Term"
+          }
+        }
+      },
+      "ReportCardAttendance": {
+        "type": "object",
+        "required": [
+          "present",
+          "late",
+          "sick",
+          "excused",
+          "absent"
+        ],
+        "properties": {
+          "absent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "excused": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "late": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "present": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sick": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ReportCardData": {
+        "type": "object",
+        "required": [
+          "school_name",
+          "student_name",
+          "class_name",
+          "academic_year",
+          "term_name",
+          "term_starts_on",
+          "term_ends_on",
+          "subjects",
+          "attendance",
+          "generated_at"
+        ],
+        "properties": {
+          "academic_year": {
+            "type": "string"
+          },
+          "attendance": {
+            "$ref": "#/components/schemas/ReportCardAttendance",
+            "description": "Attendance records over the term's dates."
+          },
+          "average": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Mean of the subject averages (0–100, 2 decimals)."
+          },
+          "class_name": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string",
+            "description": "RFC 3339 time the snapshot was computed."
+          },
+          "homeroom_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "homeroom_teacher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "school_name": {
+            "type": "string"
+          },
+          "student_name": {
+            "type": "string"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportCardSubject"
+            }
+          },
+          "term_ends_on": {
+            "type": "string"
+          },
+          "term_name": {
+            "type": "string"
+          },
+          "term_starts_on": {
+            "type": "string",
+            "description": "`YYYY-MM-DD`."
+          }
+        }
+      },
+      "ReportCardStatus": {
+        "type": "string",
+        "description": "`report_cards.status`: Draf, Terbit.",
+        "enum": [
+          "draft",
+          "published"
+        ]
+      },
+      "ReportCardSubject": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "items"
+        ],
+        "properties": {
+          "average": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Weighted average (0–100, 2 decimals); `null` without scores."
+          },
+          "code": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Scored items behind the average."
+          },
+          "name": {
+            "type": "string"
+          },
+          "teacher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "RosterEntry": {
         "type": "object",
         "required": [
@@ -5445,7 +5820,7 @@
     },
     {
       "name": "grades",
-      "description": "Grade items, score entry and students' grades"
+      "description": "Grade items, score entry, students' grades and report cards"
     },
     {
       "name": "files",
