@@ -6,6 +6,7 @@ import '../../../app/router.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/presentation/auth_cubit.dart';
 import '../../auth/presentation/role_labels.dart';
+import '../../notifications/presentation/notifications_cubit.dart';
 
 enum _MenuAction { changeSchool, logout }
 
@@ -37,6 +38,7 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: Text(me.activeMembership?.schoolName ?? 'EduTracer'),
         actions: [
+          const _NotificationBell(),
           PopupMenuButton<_MenuAction>(
             tooltip: 'Menu',
             onSelected: (action) => switch (action) {
@@ -97,7 +99,7 @@ class _RoleHome extends StatelessWidget {
       SchoolRole.teacher => (
         'Beranda Guru',
         Icons.co_present_outlined,
-        'Absensi kelas akan tampil di sini.',
+        'Mulai presensi dengan mengetuk mapel di Jadwal mengajar.',
       ),
       SchoolRole.parent => (
         'Beranda Orang Tua',
@@ -133,7 +135,42 @@ class _RoleHome extends StatelessWidget {
             label: Text(label),
           ),
         ],
+        if (role == SchoolRole.student) ...[
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: () => context.push(Routes.attendanceScan),
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('Pindai QR presensi'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => context.push(Routes.myAttendance),
+            icon: const Icon(Icons.fact_check_outlined),
+            label: const Text('Kehadiran saya'),
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// Bell with the unread count of the active school.
+class _NotificationBell extends StatelessWidget {
+  const _NotificationBell();
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = context.select<NotificationsCubit, int>(
+      (c) => c.state.unreadCount,
+    );
+    return IconButton(
+      tooltip: 'Notifikasi',
+      onPressed: () => context.push(Routes.notifications),
+      icon: Badge(
+        isLabelVisible: unread > 0,
+        label: Text(unread > 99 ? '99+' : '$unread'),
+        child: const Icon(Icons.notifications_outlined),
+      ),
     );
   }
 }

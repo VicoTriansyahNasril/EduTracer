@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/attendance/presentation/my_attendance_page.dart';
+import '../features/attendance/presentation/scan_page.dart';
+import '../features/attendance/presentation/session_page.dart';
 import '../features/auth/data/auth_models.dart';
 import '../features/auth/presentation/auth_cubit.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/school_picker_page.dart';
 import '../features/auth/presentation/splash_page.dart';
 import '../features/home/presentation/home_page.dart';
+import '../features/notifications/presentation/notifications_page.dart';
 import '../features/schedule/presentation/schedule_page.dart';
 
 abstract final class Routes {
@@ -17,6 +21,13 @@ abstract final class Routes {
   static const pickSchool = '/pilih-sekolah';
   static const home = '/';
   static const schedulePattern = '/jadwal/:role';
+  static const attendanceScan = '/presensi/pindai';
+  static const attendanceSessionPattern = '/presensi/sesi/:id';
+  static const myAttendance = '/kehadiran';
+  static const notifications = '/notifikasi';
+
+  /// Roster of one attendance session.
+  static String attendanceSession(String id) => '/presensi/sesi/$id';
 
   /// Weekly schedule as [role] (teacher or student).
   static String schedule(SchoolRole role) => '/jadwal/${role.wire}';
@@ -64,6 +75,20 @@ GoRouter buildRouter(AuthCubit auth) => GoRouter(
           : null,
       builder: (_, state) =>
           SchedulePage(role: scheduleRoleFrom(state.pathParameters['role'])!),
+    ),
+    GoRoute(path: Routes.attendanceScan, builder: (_, _) => const ScanPage()),
+    GoRoute(
+      path: Routes.attendanceSessionPattern,
+      builder: (_, state) =>
+          SessionPage(sessionId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Routes.myAttendance,
+      builder: (_, _) => const MyAttendancePage(),
+    ),
+    GoRoute(
+      path: Routes.notifications,
+      builder: (_, _) => const NotificationsPage(),
     ),
   ],
 );

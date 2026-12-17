@@ -27,6 +27,7 @@ enum Weekday {
 class ScheduleSlot extends Equatable {
   const ScheduleSlot({
     required this.id,
+    this.classSubjectId,
     required this.day,
     required this.startsAt,
     required this.endsAt,
@@ -44,6 +45,7 @@ class ScheduleSlot extends Equatable {
     final teacher = json['teacher'] as Map<String, Object?>?;
     return ScheduleSlot(
       id: json['id']! as String,
+      classSubjectId: json['class_subject_id'] as String?,
       day: Weekday.fromIso((json['day_of_week']! as num).toInt()),
       startsAt: json['starts_at']! as String,
       endsAt: json['ends_at']! as String,
@@ -57,6 +59,10 @@ class ScheduleSlot extends Equatable {
   }
 
   final String id;
+
+  /// Teaching assignment; needed to open an attendance session. Null from
+  /// API versions before M3.
+  final String? classSubjectId;
   final Weekday day;
   final String startsAt;
   final String endsAt;
@@ -76,6 +82,7 @@ class ScheduleSlot extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    classSubjectId,
     day,
     startsAt,
     endsAt,

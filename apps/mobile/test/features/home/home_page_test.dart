@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:edutracer/features/auth/data/auth_models.dart';
 import 'package:edutracer/features/auth/presentation/auth_cubit.dart';
 import 'package:edutracer/features/home/presentation/home_page.dart';
+import 'package:edutracer/features/notifications/presentation/notifications_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,9 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockAuth extends MockCubit<AuthState> implements AuthCubit {}
+
+class _MockNotifications extends MockCubit<NotificationsState>
+    implements NotificationsCubit {}
 
 Me _me(List<SchoolRole> roles, {bool twoSchools = false}) => Me(
   id: 'u1',
@@ -30,17 +34,24 @@ Me _me(List<SchoolRole> roles, {bool twoSchools = false}) => Me(
 
 void main() {
   late _MockAuth auth;
+  late _MockNotifications notifications;
 
   setUp(() {
     auth = _MockAuth();
+    notifications = _MockNotifications();
+    when(() => notifications.state)
+        .thenReturn(const NotificationsState(unreadCount: 3));
     when(() => auth.logout()).thenAnswer((_) async {});
   });
 
   Future<void> pump(WidgetTester tester, Me me) async {
     when(() => auth.state).thenReturn(Authenticated(me));
     await tester.pumpWidget(
-      BlocProvider<AuthCubit>.value(
-        value: auth,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthCubit>.value(value: auth),
+          BlocProvider<NotificationsCubit>.value(value: notifications),
+        ],
         child: const MaterialApp(home: HomePage()),
       ),
     );
@@ -92,8 +103,11 @@ void main() {
       ],
     );
     await tester.pumpWidget(
-      BlocProvider<AuthCubit>.value(
-        value: auth,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthCubit>.value(value: auth),
+          BlocProvider<NotificationsCubit>.value(value: notifications),
+        ],
         child: MaterialApp.router(routerConfig: router),
       ),
     );
@@ -136,5 +150,24 @@ void main() {
     await tester.tap(find.text('Ganti sekolah'));
     await tester.pumpAndSettle();
     verify(() => auth.changeSchool()).called(1);
+  });
+
+  testWidgets('student home offers QR scanning and own attendance', (
+    tester,
+  ) async {
+    await pump(tester, _me([SchoolRole.student]));
+    expect(find.text('Pindai QR presensi'), findsOneWidget);
+    expect(find.text('Kehadiran saya'), findsOneWidget);
+  });
+
+  testWidgets('teacher home has no scan button', (tester) async {
+    await pump(tester, _me([SchoolRole.teacher]));
+    expect(find.text('Pindai QR presensi'), findsNothing);
+  });
+
+  testWidgets('the bell shows the unread count', (tester) async {
+    await pump(tester, _me([SchoolRole.parent]));
+    expect(find.byTooltip('Notifikasi'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
   });
 }

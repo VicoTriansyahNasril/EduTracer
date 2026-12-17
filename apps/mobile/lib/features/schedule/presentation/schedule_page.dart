@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../attendance/presentation/open_session_sheet.dart';
 import '../../auth/data/auth_models.dart';
 import '../data/schedule_api.dart';
 import '../data/schedule_models.dart';
@@ -127,6 +128,8 @@ class _SlotTile extends StatelessWidget {
         ? 'Kelas ${slot.className}'
         : (slot.teacherName ?? 'Guru belum ditentukan');
     final room = slot.room;
+    final canTakeAttendance =
+        role == SchoolRole.teacher && slot.classSubjectId != null;
     return ListTile(
       leading: SizedBox(
         width: 96,
@@ -137,6 +140,21 @@ class _SlotTile extends StatelessWidget {
       ),
       title: Text(slot.subjectName),
       subtitle: Text(room == null ? who : '$who · Ruang $room'),
+      trailing: canTakeAttendance
+          ? const Icon(Icons.how_to_reg_outlined, semanticLabel: 'Presensi')
+          : null,
+      onTap: canTakeAttendance
+          ? () => OpenSessionSheet.show(
+              context,
+              classSubjectId: slot.classSubjectId!,
+              // Only today's slot can be tied to the slot; other days open
+              // an ad hoc session for today.
+              scheduleId: slot.day == Weekday.of(DateTime.now())
+                  ? slot.id
+                  : null,
+              title: '${slot.subjectName} · Kelas ${slot.className}',
+            )
+          : null,
     );
   }
 }

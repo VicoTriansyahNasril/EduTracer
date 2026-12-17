@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/network/api_client.dart';
+import '../core/config/env.dart';
 import '../core/network/auth_interceptor.dart';
+import '../core/realtime/realtime_client.dart';
+import '../features/attendance/data/attendance_api.dart';
 import '../features/auth/data/auth_api.dart';
 import '../features/auth/data/token_store.dart';
 import '../features/auth/presentation/auth_cubit.dart';
+import '../features/notifications/data/notifications_api.dart';
+import '../features/notifications/data/push_token_source.dart';
+import '../features/notifications/presentation/notifications_cubit.dart';
 import '../features/schedule/data/schedule_api.dart';
 import '../features/system/data/health_repository.dart';
 import '../features/system/presentation/health_cubit.dart';
@@ -14,10 +22,18 @@ import 'router.dart';
 import 'theme.dart';
 
 class EduTracerApp extends StatefulWidget {
-  const EduTracerApp({super.key, required this.api, required this.tokens});
+  const EduTracerApp({
+    super.key,
+    required this.api,
+    required this.tokens,
+    this.pushTokens = const NoopPushTokenSource(),
+  });
 
   final ApiClient api;
   final TokenStore tokens;
+
+  /// Firebase is not configured yet; see [PushTokenSource].
+  final PushTokenSource pushTokens;
 
   @override
   State<EduTracerApp> createState() => _EduTracerAppState();
@@ -29,7 +45,21 @@ class _EduTracerAppState extends State<EduTracerApp> {
   late final HealthCubit _health = HealthCubit(HealthRepository(widget.api))
     ..check();
   late final ScheduleApi _scheduleApi = ScheduleApi(widget.api.dio);
+  late final AttendanceApi _attendanceApi = AttendanceApi(widget.api.dio);
+  late final NotificationsApi _notificationsApi = NotificationsApi(
+    widget.api.dio,
+  );
+  late final RealtimeClient _realtime = RealtimeClient(
+    uri: RealtimeClient.wsUri(Env.apiBaseUrl),
+    accessToken: () async => (await widget.tokens.read())?.accessToken,
+  );
+  late final NotificationsCubit _notifications = NotificationsCubit(
+    _notificationsApi,
+    events: _realtime.events,
+  );
   late final GoRouter _router = buildRouter(_auth);
+  late final StreamSubscription<AuthState> _authSub;
+  String? _connectedSchool;
 
   @override
   void initState() {
@@ -42,10 +72,42 @@ class _EduTracerAppState extends State<EduTracerApp> {
         retryDio: widget.api.plain,
       ),
     );
+    _authSub = _auth.stream.listen(_onAuth);
+  }
+
+  /// Realtime, notifications and push registration follow the session: on
+  /// for a signed-in user with a school, restarted when the school changes.
+  Future<void> _onAuth(AuthState state) async {
+    final school = switch (state) {
+      Authenticated(:final me) => me.activeSchoolId,
+      _ => null,
+    };
+    if (school == _connectedSchool) return;
+    _connectedSchool = school;
+    if (school == null) {
+      await _realtime.stop();
+      return;
+    }
+    await _realtime.start();
+    await _notifications.load();
+    final pushToken = await widget.pushTokens.token();
+    if (pushToken != null) {
+      try {
+        await _notificationsApi.registerDevice(
+          pushToken,
+          widget.pushTokens.platform,
+        );
+      } on NotificationsException {
+        // Retried on the next sign-in or school switch.
+      }
+    }
   }
 
   @override
   void dispose() {
+    _authSub.cancel();
+    _realtime.dispose();
+    _notifications.close();
     _router.dispose();
     _auth.close();
     _health.close();
@@ -54,12 +116,18 @@ class _EduTracerAppState extends State<EduTracerApp> {
 
   @override
   Widget build(BuildContext context) {
-    return RepositoryProvider.value(
-      value: _scheduleApi,
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: _scheduleApi),
+        RepositoryProvider.value(value: _attendanceApi),
+        RepositoryProvider.value(value: _notificationsApi),
+        RepositoryProvider<RealtimeClient?>.value(value: _realtime),
+      ],
       child: MultiBlocProvider(
         providers: [
           BlocProvider.value(value: _auth),
           BlocProvider.value(value: _health),
+          BlocProvider.value(value: _notifications),
         ],
         child: MaterialApp.router(
           title: 'EduTracer',
