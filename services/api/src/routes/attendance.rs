@@ -28,6 +28,7 @@ use crate::attendance::qr;
 use crate::auth::extract::SchoolUser;
 use crate::db::{self, Tx};
 use crate::error::{ApiError, ApiJson, ApiQuery, Problem};
+use crate::guardians::effective_student;
 use crate::routes::academic::{ClassRef, PersonRef, SubjectRef};
 use crate::routes::school::current_roles;
 use crate::state::AppState;
@@ -1046,6 +1047,14 @@ pub struct PageQuery {
     pub limit: Option<i64>,
     /// `next_cursor` from the previous page.
     pub cursor: Option<Uuid>,
+    /// A linked child's records (parents); default: the calling student.
+    pub student_id: Option<Uuid>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct MyRecapQuery {
+    /// A linked child's recap (parents); default: the calling student.
+    pub student_id: Option<Uuid>,
 }
 
 /// The calling student's attendance records, newest first.
@@ -1063,10 +1072,7 @@ pub async fn my_records(
 ) -> Result<Json<MyRecordPage>, ApiError> {
     let limit = query.limit.unwrap_or(50).clamp(1, 100);
     let mut tx = db::scoped(&state.db, Some(user.user_id), Some(user.school_id)).await?;
-    let access = Access::load(&mut tx, user.user_id).await?;
-    if !access.student {
-        return Err(ApiError::Forbidden("insufficient-role"));
-    }
+    let student = effective_student(&mut tx, user.user_id, query.student_id).await?;
 
     #[derive(sqlx::FromRow)]
     struct Row {
@@ -1089,12 +1095,13 @@ pub async fn my_records(
          JOIN class_subjects cs ON cs.id = a.class_subject_id
          JOIN classes c ON c.id = cs.class_id
          JOIN subjects sub ON sub.id = cs.subject_id
-         WHERE r.student_id = app_current_user() AND ($1::uuid IS NULL OR r.id < $1)
+         WHERE r.student_id = $3 AND ($1::uuid IS NULL OR r.id < $1)
          ORDER BY r.id DESC
          LIMIT $2",
     )
     .bind(query.cursor)
     .bind(limit + 1)
+    .bind(student)
     .fetch_all(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -1125,6 +1132,7 @@ pub async fn my_records(
 /// The calling student's counts per status in the active academic year.
 #[utoipa::path(get, path = "/v1/attendance/me/recap", tag = "attendance",
     security(("bearer" = [])),
+    params(MyRecapQuery),
     responses(
         (status = 200, description = "Counts per status", body = Recap),
         (status = 403, description = "school-not-selected | not-a-member | insufficient-role", body = Problem),
@@ -1132,12 +1140,10 @@ pub async fn my_records(
 pub async fn my_recap(
     State(state): State<AppState>,
     user: SchoolUser,
+    ApiQuery(query): ApiQuery<MyRecapQuery>,
 ) -> Result<Json<Recap>, ApiError> {
     let mut tx = db::scoped(&state.db, Some(user.user_id), Some(user.school_id)).await?;
-    let access = Access::load(&mut tx, user.user_id).await?;
-    if !access.student {
-        return Err(ApiError::Forbidden("insufficient-role"));
-    }
+    let student = effective_student(&mut tx, user.user_id, query.student_id).await?;
     let year: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM academic_years WHERE school_id = app_current_school() AND is_active",
     )
@@ -1150,10 +1156,11 @@ pub async fn my_recap(
              JOIN attendance_sessions a ON a.id = r.session_id
              JOIN class_subjects cs ON cs.id = a.class_subject_id
              JOIN classes c ON c.id = cs.class_id
-             WHERE r.student_id = app_current_user() AND c.academic_year_id = $1
+             WHERE r.student_id = $2 AND c.academic_year_id = $1
              GROUP BY r.status",
         )
         .bind(year)
+        .bind(student)
         .fetch_all(&mut *tx)
         .await?;
         for (status, n) in rows {

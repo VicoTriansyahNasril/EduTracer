@@ -261,7 +261,8 @@ async fn compute(db: &PgPool, card: &CardRow) -> Result<Snapshot, sqlx::Error> {
     })
 }
 
-/// The student's notification plus one push job, in `tx`.
+/// Notifications for the student and their active guardians plus one push
+/// job, in `tx` (owner role: every query is pinned to the card's school).
 async fn notify(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     card: &CardRow,
@@ -271,9 +272,25 @@ async fn notify(
         "Rapot {} kelas {} sudah bisa diunduh.",
         card.term_name, card.class_name
     );
-    let data = json!({"report_card_id": card.id, "term_id": card.term_id});
-    // M6 adds the student's guardians as recipients.
-    let recipients = [card.student_id];
+    let data = json!({
+        "report_card_id": card.id,
+        "term_id": card.term_id,
+        "student_id": card.student_id,
+    });
+    let mut recipients = vec![card.student_id];
+    recipients.extend(
+        sqlx::query_scalar::<_, Uuid>(
+            "SELECT g.parent_id FROM guardianships g
+             JOIN school_memberships p ON p.user_id = g.parent_id AND p.school_id = g.school_id
+                  AND p.role = 'parent' AND p.status = 'active'
+             WHERE g.student_id = $1 AND g.school_id = $2 AND g.status = 'active'
+             ORDER BY g.parent_id",
+        )
+        .bind(card.student_id)
+        .bind(card.school_id)
+        .fetch_all(&mut **tx)
+        .await?,
+    );
     let mut items = Vec::new();
     for user_id in recipients {
         let id = Uuid::now_v7();

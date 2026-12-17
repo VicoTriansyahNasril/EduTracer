@@ -7,7 +7,8 @@
 //!   the class's homeroom teacher;
 //! - student: a student enrolled in the assignment's class (sees it and
 //!   submits);
-//! - parents see nothing until guardianships exist (M6).
+//! - parents see a linked child's assignments as that student, read only
+//!   (`Roles::as_child`, via `student_id`).
 
 use chrono::{DateTime, Utc};
 use domain::SchoolRole;
@@ -35,6 +36,16 @@ impl Roles {
             teacher: roles.contains(&SchoolRole::Teacher),
             student: roles.contains(&SchoolRole::Student),
         })
+    }
+
+    /// Read-only student view of `student` (a parent following a child).
+    pub fn as_child(student: Uuid) -> Self {
+        Self {
+            me: student,
+            admin: false,
+            teacher: false,
+            student: true,
+        }
     }
 
     pub fn can_manage(&self, a: &AssignmentRow) -> bool {

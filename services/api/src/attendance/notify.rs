@@ -2,9 +2,9 @@
 //! written in the caller's transaction, plus realtime events that the caller
 //! publishes after commit.
 //!
-//! Recipients in M3: the student of each record (parents join in M6 through
-//! guardianships — extend [`recipients`]). Teachers watching the session get
-//! the realtime `attendance.recorded` event only.
+//! Recipients: the student of each record and their active guardians
+//! ([`crate::guardians::student_and_guardians`]). Teachers watching the
+//! session get the realtime `attendance.recorded` event only.
 
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use domain::{AttendanceStatus, PushItem, PushNotify, RecordSource, job_kind};
@@ -36,11 +36,6 @@ pub struct Change {
     pub status: AttendanceStatus,
     pub source: RecordSource,
     pub recorded_at: DateTime<Utc>,
-}
-
-/// Who is told about a student's attendance (M6 adds guardians).
-fn recipients(student_id: Uuid) -> Vec<Uuid> {
-    vec![student_id]
 }
 
 const DAYS: [&str; 7] = [
@@ -83,6 +78,12 @@ pub async fn attendance_recorded(
         return Ok(vec![]);
     }
     let title = format!("Presensi {}", ctx.subject_name);
+    let mut recipients = std::collections::HashMap::new();
+    for change in changes {
+        if let std::collections::hash_map::Entry::Vacant(e) = recipients.entry(change.student_id) {
+            e.insert(crate::guardians::student_and_guardians(tx, change.student_id).await?);
+        }
+    }
     let mut new = Vec::new();
     for change in changes {
         let body = format!(
@@ -97,7 +98,7 @@ pub async fn attendance_recorded(
         data.insert("student_id".into(), json!(change.student_id));
         data.insert("status".into(), json!(change.status));
         data.insert("date".into(), json!(ctx.date));
-        for user_id in recipients(change.student_id) {
+        for &user_id in &recipients[&change.student_id] {
             new.push(NewNotification {
                 user_id,
                 kind: kind::ATTENDANCE_RECORDED,
@@ -147,7 +148,7 @@ pub async fn attendance_recorded(
                 "recorded_at": change.recorded_at,
             },
         });
-        let mut targets = recipients(change.student_id);
+        let mut targets = recipients[&change.student_id].clone();
         for w in &ctx.watchers {
             if !targets.contains(w) {
                 targets.push(*w);

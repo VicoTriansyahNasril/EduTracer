@@ -138,15 +138,30 @@ async fn published_of(tx: &mut Tx, students: &[Uuid]) -> Result<Vec<Row>, ApiErr
     .await?)
 }
 
-/// Students whose report cards the caller may read (their own; guardians
-/// join in M6).
-async fn readable_students(tx: &mut Tx, roles: &Roles) -> Vec<Uuid> {
-    let _ = tx;
-    if roles.student {
+/// Students whose report cards the caller may read: themselves (students)
+/// and their linked children (parents).
+async fn readable_students(tx: &mut Tx, roles: &Roles) -> Result<Vec<Uuid>, ApiError> {
+    let mut out = if roles.student {
         vec![roles.me]
     } else {
         vec![]
+    };
+    let children: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT g.student_id FROM guardianships g
+         WHERE g.parent_id = app_current_user() AND g.status = 'active'
+           AND g.school_id = app_current_school()",
+    )
+    .fetch_all(&mut **tx)
+    .await?;
+    for child in children {
+        if crate::guardians::effective_student(tx, roles.me, Some(child))
+            .await
+            .is_ok()
+        {
+            out.push(child);
+        }
     }
+    Ok(out)
 }
 
 /// One published card the caller may read; anything else is `404`.
@@ -158,15 +173,26 @@ async fn visible(tx: &mut Tx, roles: &Roles, id: Uuid) -> Result<Row, ApiError> 
     .fetch_optional(&mut **tx)
     .await?
     .ok_or(ApiError::NotFound)?;
-    if !readable_students(tx, roles).await.contains(&row.student_id) {
+    if !readable_students(tx, roles)
+        .await?
+        .contains(&row.student_id)
+    {
         return Err(ApiError::NotFound);
     }
     Ok(row)
 }
 
-/// The caller's published report cards (students).
+#[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
+pub struct ReportCardsQuery {
+    /// Only this student (the caller or a linked child).
+    pub student_id: Option<Uuid>,
+}
+
+/// Published report cards of the caller (students) or their linked children
+/// (parents).
 #[utoipa::path(get, path = "/v1/report-cards", tag = "grades",
     security(("bearer" = [])),
+    params(ReportCardsQuery),
     responses(
         (status = 200, description = "Published report cards, newest term first", body = [ReportCard]),
         (status = 403, description = "school-not-selected | not-a-member | insufficient-role", body = Problem),
@@ -174,13 +200,22 @@ async fn visible(tx: &mut Tx, roles: &Roles, id: Uuid) -> Result<Row, ApiError> 
 pub async fn list(
     State(state): State<AppState>,
     user: SchoolUser,
+    crate::error::ApiQuery(query): crate::error::ApiQuery<ReportCardsQuery>,
 ) -> Result<Json<Vec<ReportCard>>, ApiError> {
     let mut tx = db::scoped(&state.db, Some(user.user_id), Some(user.school_id)).await?;
-    let roles = Roles::load(&mut tx, user.user_id).await?;
-    let students = readable_students(&mut tx, &roles).await;
-    if students.is_empty() {
-        return Err(ApiError::Forbidden("insufficient-role"));
-    }
+    let students = match query.student_id {
+        Some(id) => {
+            vec![crate::guardians::effective_student(&mut tx, user.user_id, Some(id)).await?]
+        }
+        None => {
+            let roles = Roles::load(&mut tx, user.user_id).await?;
+            let students = readable_students(&mut tx, &roles).await?;
+            if students.is_empty() {
+                return Err(ApiError::Forbidden("insufficient-role"));
+            }
+            students
+        }
+    };
     let rows = published_of(&mut tx, &students).await?;
     tx.commit().await?;
     Ok(Json(

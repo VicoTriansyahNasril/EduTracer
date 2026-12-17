@@ -549,6 +549,8 @@ pub struct ScheduleQuery {
     #[serde(rename = "as")]
     #[param(rename = "as")]
     pub view: Option<ScheduleRole>,
+    /// A linked child's class schedule (parents; implies `as=student`).
+    pub student_id: Option<Uuid>,
 }
 
 /// The caller's weekly schedule in the active academic year.
@@ -565,7 +567,16 @@ pub async fn weekly_schedule(
     ApiQuery(query): ApiQuery<ScheduleQuery>,
 ) -> Result<Json<WeeklySchedule>, ApiError> {
     let mut tx = db::scoped(&state.db, Some(user.user_id), Some(user.school_id)).await?;
-    let role = schedule_role(&current_roles(&mut tx).await?, query.view)?;
+    let (role, student) = match query.student_id {
+        Some(id) => (
+            ScheduleRole::Student,
+            crate::guardians::effective_student(&mut tx, user.user_id, Some(id)).await?,
+        ),
+        None => (
+            schedule_role(&current_roles(&mut tx).await?, query.view)?,
+            user.user_id,
+        ),
+    };
     let Some(year) = active_year_id(&mut tx).await? else {
         tx.commit().await?;
         return Ok(Json(WeeklySchedule {
@@ -584,11 +595,16 @@ pub async fn weekly_schedule(
         ScheduleRole::Student => concat!(
             slot_columns!(),
             " WHERE c.academic_year_id = $1 AND EXISTS (SELECT 1 FROM class_enrollments e
-                 WHERE e.class_id = c.id AND e.student_id = app_current_user())",
+                 WHERE e.class_id = c.id AND e.student_id = $2)",
             slot_order!()
         ),
     };
-    let rows: Vec<SlotRow> = sqlx::query_as(sql).bind(year).fetch_all(&mut *tx).await?;
+    let query = sqlx::query_as(sql).bind(year);
+    let query = match role {
+        ScheduleRole::Teacher => query,
+        ScheduleRole::Student => query.bind(student),
+    };
+    let rows: Vec<SlotRow> = query.fetch_all(&mut *tx).await?;
     tx.commit().await?;
 
     Ok(Json(WeeklySchedule {

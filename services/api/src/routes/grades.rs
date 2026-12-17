@@ -139,6 +139,8 @@ pub struct GradeItemsQuery {
 pub struct MyGradesQuery {
     /// Defaults to the current term of the active academic year.
     pub term_id: Option<Uuid>,
+    /// A linked child's grades (parents); default: the calling student.
+    pub student_id: Option<Uuid>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -734,16 +736,17 @@ pub async fn save_grades(
     }
 
     let kind = parse_kind(&item.kind)?;
-    let notes = set
-        .iter()
-        .map(|(student, score)| {
-            let mut data = serde_json::Map::new();
-            data.insert("grade_item_id".into(), json!(id));
-            data.insert("term_id".into(), json!(item.term_id));
-            data.insert("score".into(), json!(score));
-            data.insert("max_score".into(), json!(item.max_score));
-            NewNotification {
-                user_id: *student,
+    let mut notes = Vec::new();
+    for (student, score) in &set {
+        let mut data = serde_json::Map::new();
+        data.insert("grade_item_id".into(), json!(id));
+        data.insert("term_id".into(), json!(item.term_id));
+        data.insert("score".into(), json!(score));
+        data.insert("max_score".into(), json!(item.max_score));
+        data.insert("student_id".into(), json!(student));
+        for user_id in crate::guardians::student_and_guardians(&mut tx, *student).await? {
+            notes.push(NewNotification {
+                user_id,
                 kind: kind::GRADE_RECORDED,
                 title: format!("Nilai {}", cs.subject_name),
                 body: format!(
@@ -752,10 +755,10 @@ pub async fn save_grades(
                     kind.label_id(),
                     item.max_score
                 ),
-                data,
-            }
-        })
-        .collect();
+                data: data.clone(),
+            });
+        }
+    }
     let events = notifications::queue(&mut tx, user.school_id, notes).await?;
     let body = detail(&mut tx, id, true).await?;
     tx.commit().await?;
@@ -819,11 +822,9 @@ pub async fn my_grades(
     ApiQuery(query): ApiQuery<MyGradesQuery>,
 ) -> Result<Json<MyGrades>, ApiError> {
     let mut tx = db::scoped(&state.db, Some(user.user_id), Some(user.school_id)).await?;
-    let roles = Roles::load(&mut tx, user.user_id).await?;
-    if !roles.student {
-        return Err(ApiError::Forbidden("insufficient-role"));
-    }
-    let body = grades_of(&mut tx, user.user_id, query.term_id).await?;
+    let student =
+        crate::guardians::effective_student(&mut tx, user.user_id, query.student_id).await?;
+    let body = grades_of(&mut tx, student, query.term_id).await?;
     tx.commit().await?;
     Ok(Json(body))
 }

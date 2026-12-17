@@ -206,8 +206,17 @@ pub struct GradeRequest {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
+pub struct ChildQuery {
+    /// View as this linked child (parents, read only).
+    pub student_id: Option<Uuid>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
 pub struct AssignmentsQuery {
     pub class_subject_id: Option<Uuid>,
+    /// A linked child's assignments with the child's submissions (parents,
+    /// read only).
+    pub student_id: Option<Uuid>,
     /// Page size (1–100, default 50).
     pub limit: Option<i64>,
     /// `next_cursor` from the previous page.
@@ -683,17 +692,21 @@ pub async fn list_assignments(
 ) -> Result<Json<AssignmentPage>, ApiError> {
     let limit = query.limit.unwrap_or(50).clamp(1, 100);
     let mut tx = db::scoped(&state.db, Some(user.user_id), Some(user.school_id)).await?;
-    let roles = Roles::load(&mut tx, user.user_id).await?;
+    let roles = match query.student_id {
+        Some(id) => Roles::as_child(
+            crate::guardians::effective_student(&mut tx, user.user_id, Some(id)).await?,
+        ),
+        None => Roles::load(&mut tx, user.user_id).await?,
+    };
     if !(roles.admin || roles.teacher || roles.student) {
         return Err(ApiError::Forbidden("insufficient-role"));
     }
     let rows: Vec<AssignmentRow> = sqlx::query_as(concat!(
         crate::assignment_columns!(),
         " WHERE ($1
-                 OR ($2 AND (cs.teacher_id = app_current_user() OR a.created_by = app_current_user()
-                             OR c.homeroom_teacher_id = app_current_user()))
+                 OR ($2 AND (cs.teacher_id = $7 OR a.created_by = $7 OR c.homeroom_teacher_id = $7))
                  OR ($3 AND EXISTS (SELECT 1 FROM class_enrollments e
-                                    WHERE e.class_id = c.id AND e.student_id = app_current_user())))
+                                    WHERE e.class_id = c.id AND e.student_id = $7)))
             AND ($4::uuid IS NULL OR a.class_subject_id = $4)
             AND ($5::uuid IS NULL OR a.id < $5)
           ORDER BY a.id DESC
@@ -705,6 +718,7 @@ pub async fn list_assignments(
     .bind(query.class_subject_id)
     .bind(query.cursor)
     .bind(limit + 1)
+    .bind(roles.me)
     .fetch_all(&mut *tx)
     .await?;
     let has_more = rows.len() as i64 > limit;
@@ -725,9 +739,10 @@ pub async fn list_assignments(
     let mine: Vec<MineRow> = if roles.student {
         sqlx::query_as(
             "SELECT assignment_id, id, status, submitted_at, is_late, score FROM submissions
-             WHERE student_id = app_current_user() AND assignment_id = ANY($1)",
+             WHERE student_id = $2 AND assignment_id = ANY($1)",
         )
         .bind(&ids)
+        .bind(roles.me)
         .fetch_all(&mut *tx)
         .await?
     } else {
@@ -771,7 +786,7 @@ pub async fn list_assignments(
 /// staff the submission counts.
 #[utoipa::path(get, path = "/v1/assignments/{id}", tag = "assignments",
     security(("bearer" = [])),
-    params(("id" = Uuid, Path, description = "Assignment id")),
+    params(("id" = Uuid, Path, description = "Assignment id"), ChildQuery),
     responses(
         (status = 200, description = "Assignment", body = AssignmentDetail),
         (status = 403, description = "school-not-selected | not-a-member", body = Problem),
@@ -781,9 +796,15 @@ pub async fn assignment_detail(
     State(state): State<AppState>,
     user: SchoolUser,
     Path(id): Path<Uuid>,
+    ApiQuery(query): ApiQuery<ChildQuery>,
 ) -> Result<Json<AssignmentDetail>, ApiError> {
     let mut tx = db::scoped(&state.db, Some(user.user_id), Some(user.school_id)).await?;
-    let roles = Roles::load(&mut tx, user.user_id).await?;
+    let roles = match query.student_id {
+        Some(child) => Roles::as_child(
+            crate::guardians::effective_student(&mut tx, user.user_id, Some(child)).await?,
+        ),
+        None => Roles::load(&mut tx, user.user_id).await?,
+    };
     let (a, view) = visible(&mut tx, &roles, id, false).await?;
     let body = detail(&mut tx, &roles, &a, view).await?;
     tx.commit().await?;

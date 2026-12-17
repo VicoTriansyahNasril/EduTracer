@@ -408,3 +408,58 @@ async fn storage_failures_leave_the_card_untouched() {
     let c = load(&db, id).await;
     assert_eq!((c.version, c.render_error), (1, None));
 }
+
+#[tokio::test]
+async fn published_card_also_notifies_active_guardians() {
+    let Some(db) = pool().await else {
+        eprintln!("skipped: TEST_DATABASE_URL not set");
+        return;
+    };
+    let fx = fixture(&db).await;
+    let mut parents = Vec::new();
+    for (name, membership, link) in [
+        ("Ibu", "active", "active"),
+        ("Ayah", "active", "revoked"),
+        ("Wali", "suspended", "active"),
+    ] {
+        let parent = user(&db, name).await;
+        sqlx::query(
+            "INSERT INTO school_memberships (school_id, user_id, role, status) VALUES ($1, $2, 'parent', $3)",
+        )
+        .bind(fx.school)
+        .bind(parent)
+        .bind(membership)
+        .execute(&db)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO guardianships (school_id, parent_id, student_id, relationship, status)
+             VALUES ($1, $2, $3, 'guardian', $4)",
+        )
+        .bind(fx.school)
+        .bind(parent)
+        .bind(fx.sari)
+        .bind(link)
+        .execute(&db)
+        .await
+        .unwrap();
+        parents.push(parent);
+    }
+    let id = card(&db, &fx, None).await;
+    publish(&db, id).await;
+    let ctx = ctx(&db, Arc::new(MemoryWriter::default()));
+    assert_eq!(outbox::handle(&ctx, &job(id, true)).await, Outcome::Done);
+
+    let mut users: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT user_id FROM user_notifications WHERE school_id = $1 AND kind = 'report_card.published'",
+    )
+    .bind(fx.school)
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    users.sort();
+    let mut expected = vec![fx.sari, parents[0]];
+    expected.sort();
+    assert_eq!(users, expected, "student and the active guardian only");
+    assert_eq!(notifications(&db, fx.school).await.1, 1, "one push job");
+}

@@ -36,7 +36,7 @@ pub async fn local_due(tx: &mut Tx, a: &AssignmentRow) -> Result<NaiveDateTime, 
     .await?)
 }
 
-/// Tells every enrolled student about a new assignment.
+/// Tells every enrolled student (and their guardians) about a new assignment.
 pub async fn assignment_created(tx: &mut Tx, a: &AssignmentRow) -> Result<Vec<Event>, ApiError> {
     let students: Vec<Uuid> =
         sqlx::query_scalar("SELECT student_id FROM class_enrollments WHERE class_id = $1")
@@ -47,20 +47,24 @@ pub async fn assignment_created(tx: &mut Tx, a: &AssignmentRow) -> Result<Vec<Ev
     let mut data = serde_json::Map::new();
     data.insert("assignment_id".into(), json!(a.id));
     data.insert("due_at".into(), json!(a.due_at));
-    let items = students
-        .into_iter()
-        .map(|user_id| NewNotification {
-            user_id,
-            kind: kind::ASSIGNMENT_CREATED,
-            title: format!("Tugas baru {}", a.subject_name),
-            body: format!("{} · Tenggat {due}", a.title),
-            data: data.clone(),
-        })
-        .collect();
+    let mut items = Vec::new();
+    for student in students {
+        let mut data = data.clone();
+        data.insert("student_id".into(), json!(student));
+        for user_id in crate::guardians::student_and_guardians(tx, student).await? {
+            items.push(NewNotification {
+                user_id,
+                kind: kind::ASSIGNMENT_CREATED,
+                title: format!("Tugas baru {}", a.subject_name),
+                body: format!("{} · Tenggat {due}", a.title),
+                data: data.clone(),
+            });
+        }
+    }
     notifications::queue(tx, a.school_id, items).await
 }
 
-/// Tells the student their submission was graded.
+/// Tells the student (and their guardians) their submission was graded.
 pub async fn assignment_graded(
     tx: &mut Tx,
     a: &AssignmentRow,
@@ -73,14 +77,19 @@ pub async fn assignment_graded(
     data.insert("submission_id".into(), json!(submission_id));
     data.insert("score".into(), json!(score));
     data.insert("max_score".into(), json!(a.max_score));
-    let item = NewNotification {
-        user_id: student_id,
-        kind: kind::ASSIGNMENT_GRADED,
-        title: format!("Nilai {}", a.subject_name),
-        body: format!("{} · Nilai {score}/{}", a.title, a.max_score),
-        data,
-    };
-    notifications::queue(tx, a.school_id, vec![item]).await
+    data.insert("student_id".into(), json!(student_id));
+    let items = crate::guardians::student_and_guardians(tx, student_id)
+        .await?
+        .into_iter()
+        .map(|user_id| NewNotification {
+            user_id,
+            kind: kind::ASSIGNMENT_GRADED,
+            title: format!("Nilai {}", a.subject_name),
+            body: format!("{} · Nilai {score}/{}", a.title, a.max_score),
+            data: data.clone(),
+        })
+        .collect();
+    notifications::queue(tx, a.school_id, items).await
 }
 
 #[cfg(test)]
