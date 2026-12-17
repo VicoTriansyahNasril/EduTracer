@@ -1,5 +1,6 @@
 [package]
 name = "api"
+default-run = "api"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
