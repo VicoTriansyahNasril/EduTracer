@@ -34,6 +34,7 @@ class SchoolPanelProvider extends PanelProvider
             ->path('admin')
             ->brandName('EduTracer Admin Sekolah')
             ->login()
+            ->databaseNotifications()
             ->tenant(School::class, slugAttribute: 'slug')
             ->colors([
                 'primary' => Color::Indigo,
