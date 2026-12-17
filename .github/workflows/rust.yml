@@ -54,3 +54,5 @@ jobs:
       - uses: actions-rust-lang/audit@v1
         with:
           workingDirectory: services
+          # Report in the job summary only; do not open GitHub issues.
+          createIssues: false
