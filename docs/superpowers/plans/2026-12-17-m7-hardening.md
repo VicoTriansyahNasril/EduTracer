@@ -92,7 +92,7 @@ Real FCM sender and Firebase app config; production S3 and bucket lifecycle poli
 
 **Files:** `apps/admin/app/Http/Middleware/SecurityHeaders.php`, `bootstrap/app.php`; test `tests/Feature/SecurityHeadersTest.php`.
 
-- [ ] Failing test (login page and a panel page carry the headers; HSTS only over HTTPS) → implement → Pest + Pint → commit `feat(admin): send security headers`.
+- [x] Failing test (login page and a panel page carry the headers; HSTS only over HTTPS) → implement → Pest + Pint → commit `feat(admin): send security headers`.
 
 ### Task 7: Load test
 
