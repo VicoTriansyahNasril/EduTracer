@@ -107,7 +107,7 @@ class _RoleHome extends StatelessWidget {
         'Beranda Guru',
         Icons.co_present_outlined,
         'Mulai presensi dengan mengetuk mapel di Jadwal mengajar. Buat dan '
-            'nilai tugas di menu Tugas.',
+            'nilai tugas di menu Tugas, lalu catat nilai di menu Nilai.',
       ),
       SchoolRole.parent => (
         'Beranda Orang Tua',
@@ -118,7 +118,8 @@ class _RoleHome extends StatelessWidget {
       SchoolRole.student => (
         'Beranda Siswa',
         Icons.backpack_outlined,
-        'Lihat dan kumpulkan tugas di menu Tugas saya.',
+        'Lihat dan kumpulkan tugas di menu Tugas saya; nilai dan rapot ada '
+            'di menu Nilai saya dan Rapot.',
       ),
       SchoolRole.schoolAdmin => (
         'Beranda Admin Sekolah',
@@ -150,6 +151,12 @@ class _RoleHome extends StatelessWidget {
             icon: const Icon(Icons.assignment_outlined),
             label: const Text('Tugas'),
           ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: () => context.push(Routes.gradebook),
+            icon: const Icon(Icons.grading_outlined),
+            label: const Text('Nilai'),
+          ),
         ],
         if (role == SchoolRole.student) ...[
           const SizedBox(height: 12),
@@ -157,6 +164,18 @@ class _RoleHome extends StatelessWidget {
             onPressed: () => context.push(Routes.assignments(role)),
             icon: const Icon(Icons.assignment_outlined),
             label: const Text('Tugas saya'),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: () => context.push(Routes.myGrades),
+            icon: const Icon(Icons.grading_outlined),
+            label: const Text('Nilai saya'),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: () => context.push(Routes.reportCards),
+            icon: const Icon(Icons.description_outlined),
+            label: const Text('Rapot'),
           ),
           const SizedBox(height: 12),
           FilledButton.tonalIcon(

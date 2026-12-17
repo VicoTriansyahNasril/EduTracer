@@ -16,6 +16,7 @@ import '../features/attendance/data/attendance_api.dart';
 import '../features/auth/data/auth_api.dart';
 import '../features/auth/data/token_store.dart';
 import '../features/auth/presentation/auth_cubit.dart';
+import '../features/grades/data/grades_api.dart';
 import '../features/notifications/data/notifications_api.dart';
 import '../features/notifications/data/push_token_source.dart';
 import '../features/notifications/presentation/notifications_cubit.dart';
@@ -62,6 +63,10 @@ class _EduTracerAppState extends State<EduTracerApp> {
         receiveTimeout: const Duration(seconds: 30),
       ),
     ),
+  );
+  late final GradesApi _gradesApi = GradesApi(
+    widget.api.dio,
+    opener: const LauncherUrlOpener(),
   );
   late final NotificationsApi _notificationsApi = NotificationsApi(
     widget.api.dio,
@@ -139,6 +144,7 @@ class _EduTracerAppState extends State<EduTracerApp> {
         RepositoryProvider.value(value: _attendanceApi),
         RepositoryProvider.value(value: _assignmentsApi),
         RepositoryProvider.value(value: _files),
+        RepositoryProvider.value(value: _gradesApi),
         RepositoryProvider.value(value: _notificationsApi),
         RepositoryProvider<RealtimeClient?>.value(value: _realtime),
       ],

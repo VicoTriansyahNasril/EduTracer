@@ -47,3 +47,34 @@ class MaxWidth extends StatelessWidget {
     ),
   );
 }
+
+/// Width from which [AdaptiveGrid] shows two columns.
+const double kTwoColumnWidth = 700;
+
+/// Widest content column of two-column screens.
+const double kWideContentWidth = 1040;
+
+/// Lays [children] out in one column on phones and two columns from
+/// [kTwoColumnWidth]; children keep their natural height. Use inside a
+/// scroll view.
+class AdaptiveGrid extends StatelessWidget {
+  const AdaptiveGrid({super.key, required this.children, this.spacing = 12});
+
+  final List<Widget> children;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final twoColumns = constraints.maxWidth >= kTwoColumnWidth;
+      final width = twoColumns
+          ? (constraints.maxWidth - spacing) / 2
+          : constraints.maxWidth;
+      return Wrap(
+        spacing: spacing,
+        runSpacing: spacing,
+        children: [for (final c in children) SizedBox(width: width, child: c)],
+      );
+    },
+  );
+}

@@ -174,6 +174,21 @@ void main() {
     await pump(tester, _me([SchoolRole.parent]));
     expect(find.text('Tugas'), findsNothing);
     expect(find.text('Tugas saya'), findsNothing);
+    expect(find.text('Nilai saya'), findsNothing);
+  });
+
+  testWidgets('teacher home links to the gradebook', (tester) async {
+    await pump(tester, _me([SchoolRole.teacher]));
+    expect(find.text('Nilai'), findsOneWidget);
+    expect(find.text('Rapot'), findsNothing);
+  });
+
+  testWidgets('student home links to own grades and report cards', (
+    tester,
+  ) async {
+    await pump(tester, _me([SchoolRole.student]));
+    expect(find.text('Nilai saya'), findsOneWidget);
+    expect(find.text('Rapot'), findsOneWidget);
   });
 
   testWidgets('teacher home has no scan button', (tester) async {

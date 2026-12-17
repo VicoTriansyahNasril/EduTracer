@@ -16,6 +16,11 @@ import '../features/auth/presentation/auth_cubit.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/school_picker_page.dart';
 import '../features/auth/presentation/splash_page.dart';
+import '../features/grades/presentation/grade_entry_page.dart';
+import '../features/grades/presentation/grade_item_form_page.dart';
+import '../features/grades/presentation/gradebook_page.dart';
+import '../features/grades/presentation/my_grades_page.dart';
+import '../features/grades/presentation/report_cards_page.dart';
 import '../features/home/presentation/home_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/schedule/presentation/schedule_page.dart';
@@ -33,6 +38,25 @@ abstract final class Routes {
   static const assignmentsPattern = '/tugas/peran/:role';
   static const assignmentNew = '/tugas/baru';
   static const assignmentPattern = '/tugas/:id';
+
+  static const gradebook = '/nilai/guru';
+  static const gradeItemNewPath = '/nilai/item/baru';
+  static const gradeItemPattern = '/nilai/item/:id';
+  static const myGrades = '/nilai/saya';
+  static const reportCards = '/rapot';
+  static const reportCardPattern = '/rapot/:id';
+
+  /// New grade item of a class subject in a term.
+  static String gradeItemNew({
+    required String classSubjectId,
+    required String termId,
+  }) => Uri(
+    path: gradeItemNewPath,
+    queryParameters: {'class_subject_id': classSubjectId, 'term_id': termId},
+  ).toString();
+  static String gradeItem(String id) => '/nilai/item/$id';
+  static String gradeItemEdit(String id) => '/nilai/item/$id/ubah';
+  static String reportCard(String id) => '/rapot/$id';
 
   /// Assignment list as [role] (teacher or student).
   static String assignments(SchoolRole role) => '/tugas/peran/${role.wire}';
@@ -140,6 +164,40 @@ GoRouter buildRouter(AuthCubit auth) => GoRouter(
               SubmissionsPage(id: state.pathParameters['id']!),
         ),
       ],
+    ),
+    GoRoute(path: Routes.gradebook, builder: (_, _) => const GradebookPage()),
+    GoRoute(
+      path: Routes.gradeItemNewPath,
+      redirect: (_, state) {
+        final q = state.uri.queryParameters;
+        return q['class_subject_id'] == null || q['term_id'] == null
+            ? Routes.gradebook
+            : null;
+      },
+      builder: (_, state) => GradeItemFormPage(
+        classSubjectId: state.uri.queryParameters['class_subject_id'],
+        termId: state.uri.queryParameters['term_id'],
+      ),
+    ),
+    GoRoute(
+      path: Routes.gradeItemPattern,
+      builder: (_, state) => GradeEntryPage(id: state.pathParameters['id']!),
+      routes: [
+        GoRoute(
+          path: 'ubah',
+          builder: (_, state) =>
+              GradeItemFormPage(id: state.pathParameters['id']!),
+        ),
+      ],
+    ),
+    GoRoute(path: Routes.myGrades, builder: (_, _) => const MyGradesPage()),
+    GoRoute(
+      path: Routes.reportCards,
+      builder: (_, _) => const ReportCardsPage(),
+    ),
+    GoRoute(
+      path: Routes.reportCardPattern,
+      builder: (_, state) => ReportCardPage(id: state.pathParameters['id']!),
     ),
   ],
 );

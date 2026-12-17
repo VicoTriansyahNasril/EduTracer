@@ -10,6 +10,13 @@ import 'package:edutracer/features/attendance/data/attendance_models.dart';
 import 'package:edutracer/features/attendance/presentation/session_page.dart';
 import 'package:edutracer/features/auth/data/auth_models.dart';
 import 'package:edutracer/features/auth/presentation/auth_cubit.dart';
+import 'package:edutracer/features/grades/data/grade_models.dart';
+import 'package:edutracer/features/grades/data/grades_api.dart';
+import 'package:edutracer/features/grades/presentation/grade_entry_page.dart';
+import 'package:edutracer/features/grades/presentation/grade_item_form_page.dart';
+import 'package:edutracer/features/grades/presentation/gradebook_page.dart';
+import 'package:edutracer/features/grades/presentation/my_grades_page.dart';
+import 'package:edutracer/features/grades/presentation/report_cards_page.dart';
 import 'package:edutracer/features/notifications/presentation/notifications_cubit.dart';
 import 'package:edutracer/features/notifications/presentation/notifications_page.dart';
 import 'package:edutracer/features/schedule/data/schedule_api.dart';
@@ -27,6 +34,8 @@ class _MockScheduleApi extends Mock implements ScheduleApi {}
 class _MockAttendanceApi extends Mock implements AttendanceApi {}
 
 class _MockAssignmentsApi extends Mock implements AssignmentsApi {}
+
+class _MockGradesApi extends Mock implements GradesApi {}
 
 class _MockNotifications extends MockCubit<NotificationsState>
     implements NotificationsCubit {}
@@ -119,12 +128,32 @@ void main() {
         .thenThrow(const AssignmentException(AssignmentFailure.notFound));
     when(() => assignments.submissions('t1')).thenAnswer((_) async => []);
 
+    final grades = _MockGradesApi();
+    when(() => grades.myClassSubjects()).thenAnswer((_) async => []);
+    when(() => grades.activeTerms()).thenAnswer((_) async => []);
+    when(() => grades.assignmentOptions('cs1')).thenAnswer((_) async => []);
+    when(() => grades.detail('g1'))
+        .thenThrow(const GradeException(GradeFailure.notFound));
+    when(() => grades.myGrades()).thenAnswer(
+      (_) async => const MyGrades(
+        terms: [],
+        term: null,
+        className: null,
+        subjects: [],
+        average: null,
+      ),
+    );
+    when(() => grades.reportCards()).thenAnswer((_) async => []);
+    when(() => grades.reportCard('r1'))
+        .thenThrow(const GradeException(GradeFailure.notFound));
+
     await tester.pumpWidget(
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<ScheduleApi>.value(value: api),
           RepositoryProvider<AttendanceApi>.value(value: attendance),
           RepositoryProvider<AssignmentsApi>.value(value: assignments),
+          RepositoryProvider<GradesApi>.value(value: grades),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -170,5 +199,33 @@ void main() {
     router.go('/tugas/peran/parent');
     await tester.pumpAndSettle();
     expect(find.byType(AssignmentsPage), findsNothing);
+
+    router.go(Routes.gradebook);
+    await tester.pumpAndSettle();
+    expect(find.byType(GradebookPage), findsOneWidget);
+
+    router.go(Routes.gradeItemNew(classSubjectId: 'cs1', termId: 'tm1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GradeItemFormPage), findsOneWidget);
+
+    router.go(Routes.gradeItemNewPath);
+    await tester.pumpAndSettle();
+    expect(find.byType(GradebookPage), findsOneWidget, reason: 'no target');
+
+    router.go(Routes.gradeItem('g1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GradeEntryPage), findsOneWidget);
+
+    router.go(Routes.myGrades);
+    await tester.pumpAndSettle();
+    expect(find.byType(MyGradesPage), findsOneWidget);
+
+    router.go(Routes.reportCards);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReportCardsPage), findsOneWidget);
+
+    router.go(Routes.reportCard('r1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReportCardPage), findsOneWidget);
   });
 }
