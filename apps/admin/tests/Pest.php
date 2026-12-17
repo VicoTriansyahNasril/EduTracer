@@ -10,3 +10,4 @@ pest()->extend(TestCase::class)
 require_once __DIR__.'/Support/attendance.php';
 require_once __DIR__.'/Support/assignments.php';
 require_once __DIR__.'/Support/grades.php';
+require_once __DIR__.'/Support/guardians.php';
