@@ -130,6 +130,9 @@ pub async fn create_upload(
             roles.contains(&SchoolRole::SchoolAdmin) || roles.contains(&SchoolRole::Teacher)
         }
         AttachmentPurpose::Submission => roles.contains(&SchoolRole::Student),
+        AttachmentPurpose::LeaveRequest => {
+            roles.contains(&SchoolRole::Student) || roles.contains(&SchoolRole::Parent)
+        }
     };
     if !allowed {
         return Err(ApiError::Forbidden("insufficient-role"));

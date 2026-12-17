@@ -5,8 +5,8 @@ use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
 use crate::notifications::Notification;
 use crate::routes::{
-    academic, assignments, attendance, auth, grades, health, me, notifications, report_cards,
-    school, uploads, v1, ws,
+    academic, assignments, attendance, auth, grades, guardians, health, me, notifications,
+    report_cards, school, uploads, v1, ws,
 };
 use crate::storage::PresignedRequest;
 
@@ -32,6 +32,7 @@ use crate::storage::PresignedRequest;
         grades::list_items, grades::create_item, grades::item_detail, grades::update_item,
         grades::delete_item, grades::save_grades, grades::sync_item, grades::my_grades,
         report_cards::list, report_cards::detail, report_cards::download,
+        guardians::link_child, guardians::my_children,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
@@ -62,6 +63,7 @@ use crate::storage::PresignedRequest;
         grades::SaveGradesRequest, grades::MyGradeItem, grades::SubjectGrades, grades::MyGrades,
         report_cards::ReportCard, domain::ReportCardStatus, domain::report_card::Snapshot,
         domain::report_card::SubjectScore, domain::report_card::AttendanceCounts,
+        guardians::Child, guardians::LinkChildRequest, domain::GuardianRelationship,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -74,6 +76,7 @@ use crate::storage::PresignedRequest;
         (name = "realtime", description = "WebSocket event stream"),
         (name = "assignments", description = "Assignments, submissions and grading"),
         (name = "grades", description = "Grade items, score entry, students' grades and report cards"),
+        (name = "guardians", description = "Parents linking children with invite codes"),
         (name = "files", description = "Attachment uploads and downloads via presigned object-storage URLs"),
     )
 )]

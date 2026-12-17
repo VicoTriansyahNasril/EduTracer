@@ -214,6 +214,7 @@ db_enum!(
     AttachmentPurpose {
         Assignment => "assignment",
         Submission => "submission",
+        LeaveRequest => "leave_request",
     }
 );
 
@@ -238,6 +239,63 @@ impl GradeKind {
         }
     }
 }
+
+db_enum!(
+    /// `guardianships.relationship` / `guardian_invites.relationship`.
+    GuardianRelationship {
+        Father => "father",
+        Mother => "mother",
+        Guardian => "guardian",
+    }
+);
+
+db_enum!(
+    /// `guardianships.status`.
+    GuardianshipStatus {
+        Active => "active",
+        Revoked => "revoked",
+    }
+);
+
+db_enum!(
+    /// `leave_requests.kind`: Sakit, Izin, Lainnya.
+    LeaveKind {
+        Sick => "sick",
+        Excused => "excused",
+        Other => "other",
+    }
+);
+
+impl LeaveKind {
+    /// Indonesian label (notifications).
+    pub fn label_id(self) -> &'static str {
+        match self {
+            LeaveKind::Sick => "Sakit",
+            LeaveKind::Excused => "Izin",
+            LeaveKind::Other => "Lainnya",
+        }
+    }
+}
+
+db_enum!(
+    /// `leave_requests.status`.
+    LeaveStatus {
+        Pending => "pending",
+        Approved => "approved",
+        Rejected => "rejected",
+        Cancelled => "cancelled",
+    }
+);
+
+db_enum!(
+    /// `announcements.audience`.
+    AnnouncementAudience {
+        All => "all",
+        Parents => "parents",
+        Students => "students",
+        Teachers => "teachers",
+    }
+);
 
 db_enum!(
     /// `report_cards.status`: Draf, Terbit.
@@ -420,6 +478,21 @@ mod tests {
             assert_eq!(s.as_str().parse::<ReportCardStatus>(), Ok(*s));
         }
         assert_eq!(GradeKind::Midterm.label_id(), "UTS");
+        for r in GuardianRelationship::ALL {
+            assert_eq!(r.as_str().parse::<GuardianRelationship>(), Ok(*r));
+        }
+        for s in GuardianshipStatus::ALL {
+            assert_eq!(s.as_str().parse::<GuardianshipStatus>(), Ok(*s));
+        }
+        for k in LeaveKind::ALL {
+            assert_eq!(k.as_str().parse::<LeaveKind>(), Ok(*k));
+        }
+        for s in LeaveStatus::ALL {
+            assert_eq!(s.as_str().parse::<LeaveStatus>(), Ok(*s));
+        }
+        for a in AnnouncementAudience::ALL {
+            assert_eq!(a.as_str().parse::<AnnouncementAudience>(), Ok(*a));
+        }
         assert!("exam".parse::<GradeKind>().is_err());
     }
 

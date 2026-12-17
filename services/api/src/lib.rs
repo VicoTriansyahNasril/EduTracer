@@ -6,6 +6,7 @@ pub mod auth;
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod guardians;
 pub mod notifications;
 pub mod openapi;
 pub mod rate_limit;

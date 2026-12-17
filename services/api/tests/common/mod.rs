@@ -241,6 +241,43 @@ impl TestEnv {
         .expect("enroll student");
     }
 
+    /// An invite code for `student`; `expires_in_hours` may be negative.
+    pub async fn seed_invite(
+        &self,
+        school: Uuid,
+        student: Uuid,
+        code: &str,
+        expires_in_hours: i64,
+    ) -> Uuid {
+        sqlx::query_scalar(
+            "INSERT INTO guardian_invites (school_id, student_id, relationship, code_hash, expires_at,
+                                           created_at, updated_at)
+             VALUES ($1, $2, 'mother', $3, now() + make_interval(hours => $4::int), now(), now())
+             RETURNING id",
+        )
+        .bind(school)
+        .bind(student)
+        .bind(api::guardians::hash_code(code))
+        .bind(expires_in_hours as i32)
+        .fetch_one(&self.owner)
+        .await
+        .expect("seed invite")
+    }
+
+    /// An active guardianship `parent` → `student`.
+    pub async fn link_guardian(&self, school: Uuid, parent: Uuid, student: Uuid) {
+        sqlx::query(
+            "INSERT INTO guardianships (school_id, parent_id, student_id, relationship, created_at, updated_at)
+             VALUES ($1, $2, $3, 'father', now(), now())",
+        )
+        .bind(school)
+        .bind(parent)
+        .bind(student)
+        .execute(&self.owner)
+        .await
+        .expect("link guardian");
+    }
+
     pub async fn request(
         &self,
         method: Method,
