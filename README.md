@@ -79,3 +79,29 @@ Perintah lain: `just test`, `just lint`, `just fmt`, `just gen-api`,
 
 Satu akun bisa menjadi anggota beberapa sekolah dengan peran berbeda. Data
 antarsekolah dipisahkan oleh Row-Level Security PostgreSQL.
+
+## Struktur akademik
+
+Admin sekolah mengelola struktur akademik di grup menu **Akademik** panel
+`/admin`, dengan urutan:
+
+1. **Tahun Ajaran** — buat tahun ajaran (mis. `2026/2027`), tambahkan
+   semester di dalamnya (tanggal semester harus di dalam tahun ajaran), lalu
+   **Jadikan aktif**. Hanya satu tahun ajaran aktif per sekolah; mengaktifkan
+   yang baru menonaktifkan yang lama.
+2. **Mapel** — kode (otomatis huruf besar, unik per sekolah) dan nama.
+3. **Kelas** — nama, tingkat (1–12), wali kelas (guru aktif sekolah ini).
+   Di halaman kelas: tab **Siswa** (satu siswa hanya di satu kelas per tahun
+   ajaran) dan **Mapel & pengampu** (mapel + guru pengampu).
+4. **Jadwal** — slot mingguan per mapel kelas: hari, jam mulai–selesai
+   (jam dinding zona waktu sekolah), ruang. Slot yang bentrok untuk kelas
+   yang sama atau guru yang sama (dalam satu tahun ajaran) ditolak;
+   07.00–08.00 lalu 08.00–09.00 tidak dianggap bentrok.
+
+Di aplikasi mobile, guru membuka **Jadwal mengajar** dan siswa **Jadwal
+pelajaran** dari beranda (tahun ajaran aktif). Jadwal anak untuk orang tua
+menyusul setelah fitur tautan orang tua–anak.
+
+Endpoint API (hanya baca): `GET /v1/academic-years/active`,
+`GET /v1/classes`, `GET /v1/classes/{id}`, `GET /v1/classes/{id}/schedule`,
+`GET /v1/schedule?as=teacher|student`. Rincian di `contracts/openapi.json`.

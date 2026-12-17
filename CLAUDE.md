@@ -11,10 +11,14 @@ Laravel 11 v1 that had no tenancy and many unauthenticated endpoints.
 Design doc (source of truth for scope and milestones):
 `docs/superpowers/specs/2026-12-17-edutracer-design.md`.
 
-Current milestone: **M1 Tenancy & akun done** (DB roles + RLS, JWT auth with
+Milestones: **M1 Tenancy & akun done** (DB roles + RLS, JWT auth with
 refresh rotation, platform and school panels, CSV member import, mobile login /
-school picker / role homes). Plan: `docs/superpowers/plans/2026-12-17-m1-tenancy-auth.md`.
-Next: M2 per the design doc.
+school picker / role homes; plan `docs/superpowers/plans/2026-12-17-m1-tenancy-auth.md`).
+**M2 Struktur akademik: code complete, DB-backed tests pending** (academic
+years/terms, classes, enrollments, subjects, pengampu, weekly schedules;
+plan `docs/superpowers/plans/2026-12-17-m2-academic-structure.md`). The Pest
+suite and Rust integration tests for M2 were written but have not run yet
+(no Postgres when written): run `just test` before calling M2 done.
 
 ## Architecture
 - `apps/mobile` — Flutter 3.47, flutter_bloc + go_router + dio. Feature-first:
@@ -28,6 +32,11 @@ Next: M2 per the design doc.
   - `api`: Axum 0.8, SQLx 0.9 (Postgres), redis, utoipa, tower-http.
     `lib.rs::app()` builds the router (used by `main` and tests).
     `/health` (liveness), `/ready` (DB + Redis), `/v1/*`, `/openapi.json`.
+    Academic reads (`routes/academic.rs`): `GET /v1/academic-years/active`,
+    `/v1/classes` (cursor), `/v1/classes/{id}`, `/v1/classes/{id}/schedule`,
+    `/v1/schedule?as=teacher|student` (active year, whole week). Class
+    visibility: school_admin all, teacher homeroom/teaches, student enrolled,
+    parent none (403 on the list, 404 on a class).
     Auth: `POST /v1/auth/{login,refresh,switch-school,logout}`, `GET /v1/me`;
     ES256 access JWT (15 min; claims `sub`, `sid`, `roles`), opaque refresh
     token (30 days, SHA-256 stored, rotated per family; reuse revokes the
@@ -43,7 +52,12 @@ Next: M2 per the design doc.
   the admin panels; never mobile traffic. `/platform` (users with
   `is_platform_admin`): schools CRUD + first school admin. `/admin/{school}`
   (Filament tenancy, tenant = School by slug; active school_admin members):
-  members, deactivate/activate, CSV import (`MemberImporter`). Member
+  members, deactivate/activate, CSV import (`MemberImporter`); group
+  "Akademik": academic years (+ terms, "Jadikan aktif"), subjects, classes
+  (+ enrollments, class subjects/pengampu), schedules. Select options and
+  server-side checks come from `Filament/School/Support/TenantOptions`
+  (tenant-scoped options, `existsInSchool`, `check()` wrapping
+  `App\Academic\AcademicRules`). Member
   creation goes through `App\Actions\UpsertMember` (never modifies an
   existing account). `AuditObserver` writes `audit_logs` for authenticated
   changes to schools, memberships and users.
@@ -98,6 +112,21 @@ just lint | fmt | gen-api
   container.
 - Ports: Postgres 55432, Redis 56379, API 8100, admin 8101, S3 9100/9101,
   Mailpit 8125/1125 (offset to avoid other local stacks).
+
+### Academic structure (M2)
+- Tables `academic_years`, `terms`, `classes`, `class_enrollments`,
+  `subjects`, `class_subjects`, `schedules`; references between them use
+  **composite FKs that include `school_id`** (`UNIQUE (id, school_id)` on the
+  parent), so a row cannot point at another school's row. `app_api` has
+  SELECT only.
+- One active year per school (partial unique index; `AcademicYear::activate`
+  switches in one transaction). Terms must lie inside their year (trigger).
+  A student is in one class per year (`UNIQUE (academic_year_id, student_id)`).
+- Slots: ISO weekday 1–7, wall-clock `time` in `schools.timezone`, half-open
+  `[starts_at, ends_at)`. Overlap per class and per teacher, within one
+  academic year, is checked by `AcademicRules` in the panel (not in the DB).
+- Child models fill `school_id` from their parent on save. Schedule reads are
+  not cached (cross-language invalidation deferred to M7).
 
 ## Risky / sensitive areas
 - **Tenancy**: every school-owned table has `school_id`. From M1 the API sets
