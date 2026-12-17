@@ -1,0 +1,48 @@
+name: admin (laravel + filament)
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/admin/**", ".github/workflows/admin.yml"]
+  pull_request:
+    paths: ["apps/admin/**", ".github/workflows/admin.yml"]
+
+concurrency:
+  group: admin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: edutracer_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: pdo_pgsql, pgsql, intl, zip, bcmath, redis
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: composer audit
+      - run: vendor/bin/pint --test
+      - name: Tests
+        run: |
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          php artisan test
