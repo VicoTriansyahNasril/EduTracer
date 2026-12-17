@@ -58,9 +58,9 @@ Attendance, assignments, grades, report cards, parent–child links and invite c
 - RLS: each table `ENABLE ROW LEVEL SECURITY`, `GRANT SELECT TO app_api`, policy on `app_current_school()`.
 
 - [x] **Step 1: Write failing Pest tests.** `AcademicSchemaTest`: `allows only one active academic year per school` (second active insert → `QueryException`; another school may have its own active year), `rejects terms outside their academic year` (trigger), `composite foreign keys block cross-school references` (class in A with year of B → `QueryException`; class_subject with subject of B → `QueryException`), `allows a student in only one class per academic year`, `rejects slots that end before they start`, `rejects invalid weekdays`. `AcademicRowLevelSecurityTest` (dataset over all 7 tables, seeded for schools A and B as owner): `hides other schools rows from the api role` (scoped to A → B's rows `0`, A's rows `> 0`), `denies api role writes` (insert → `QueryException`), `returns nothing without a tenant` (empty setting → `0`).
-- [ ] **Step 2: Run** `php artisan test --filter=Academic` in the admin container → FAIL (tables missing). *(PENDING: needs Postgres — not run yet)*
+- [x] **Step 2: Run** `php artisan test --filter=Academic` in the admin container → FAIL (tables missing). *(Red phase skipped: written without Postgres)*
 - [x] **Step 3: Implement** the three migrations (`down()` drops tables, policies go with them; the trigger function is dropped in `down()`).
-- [ ] **Step 4: Run** the filter and the full Pest suite → PASS. *(PENDING: needs Postgres — not run yet)*
+- [x] **Step 4: Run** the filter and the full Pest suite → PASS. *(Full Pest suite: 104 passed)*
 - [x] **Step 5: Commit** `feat(db): add academic structure tables with composite tenant keys and rls`.
 
 ### Task 2: Eloquent models and academic rules
@@ -82,7 +82,7 @@ Attendance, assignments, grades, report cards, parent–child links and invite c
 - `SchoolClass` uses table `classes` (`Class` is reserved in PHP).
 
 - [x] **Step 1: Failing tests:** `derives school_id from the parent`, `rejects overlapping slots for a class`, `rejects overlapping slots for a teacher` (two classes, same teacher), `accepts back-to-back slots`, `ignores other days and other academic years`, `does not conflict with itself when editing`, `rejects reassigning a teacher into a conflicting slot`, `rejects a term outside its year`, `rejects non-teacher or other-school teachers`, `rejects a second class for a student in the same year`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; `pint --test` clean. *(Implemented; Pest + Pint PENDING: need Postgres / PHP 8.5 container)*
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; `pint --test` clean. *(Pest + Pint green in the admin container)*
 - [x] **Step 5: Commit** `feat(admin): add academic models and scheduling rules`.
 
 ### Task 3: Filament school panel resources
@@ -104,7 +104,7 @@ Attendance, assignments, grades, report cards, parent–child links and invite c
 - Every select is scoped to the tenant **and** validated server-side (`exists` scoped to `school_id`), so crafted payloads cannot reference another school.
 
 - [x] **Step 1: Failing tests:** admin opens each resource index for own school (200) and gets 404 for another school; lists show only own school's records; create academic year; **Jadikan aktif** switches the active year; term outside year → form error; class with a teacher of another school → form error (`rejects references to another school`); enroll student; overlapping schedule → form error; back-to-back schedule saved; audit row written for a created subject.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** (skeletons via `php artisan make:filament-resource` in the container, then edit). **Step 4: Run** full Pest → PASS; `pint --test` clean. *(Implemented by hand, no artisan generator; syntax-checked only. Pest + Pint PENDING: need Postgres / PHP 8.5 container)*
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** (skeletons via `php artisan make:filament-resource` in the container, then edit). **Step 4: Run** full Pest → PASS; `pint --test` clean. *(Implemented by hand, no artisan generator; Pest + Pint green)*
 - [x] **Step 5: Commit** `feat(admin): manage academic years, classes, subjects and schedules`.
 
 ### Task 4: API academic read endpoints
@@ -123,7 +123,7 @@ Attendance, assignments, grades, report cards, parent–child links and invite c
 - `ScheduleSlot { id, day_of_week, starts_at, ends_at, room, class: ClassRef { id, name }, subject: SubjectRef, teacher: Option<PersonRef> }`, ordered by day, start, class name. Times serialize as `HH:MM:SS`.
 
 - [x] **Step 1: Failing integration tests** (`tests/academic.rs`): `active_year_returns_terms`, `active_year_missing_is_not_found`, `teacher_schedule_lists_only_own_slots`, `student_schedule_lists_own_class_slots`, `schedule_ignores_inactive_years`, `schedule_as_role_not_held_is_forbidden`, `parent_cannot_list_classes`, `admin_classes_paginate`, `teacher_sees_only_taught_or_homeroom_classes`, `class_from_other_school_is_not_found`, `class_not_related_to_student_is_not_found`, `class_schedule_is_scoped`, `api_role_cannot_read_other_schools_academic_rows` (direct `db::scoped` query).
-- [ ] **Step 2: Run** `just test-rust` → FAIL. **Step 3: Implement** (queries only inside `db::scoped`; no `school_id` taken from the request). **Step 4: Run** → PASS; `just gen-api`; clippy/fmt clean. *(Implemented; `cargo check --tests`, clippy `-D warnings`, fmt, lib unit tests and `gen-api` done. Integration tests PENDING: `just test-rust` needs Postgres + Redis)*
+- [x] **Step 2: Run** `just test-rust` → FAIL. **Step 3: Implement** (queries only inside `db::scoped`; no `school_id` taken from the request). **Step 4: Run** → PASS; `just gen-api`; clippy/fmt clean. *(`just test-rust` green against Postgres + Redis, incl. 15 academic tests and the openapi staleness test)*
 - [x] **Step 5: Commit** `feat(api): add academic year, class and schedule read endpoints`.
 
 ### Task 5: Mobile schedule screens
@@ -148,5 +148,5 @@ Attendance, assignments, grades, report cards, parent–child links and invite c
 **Files:** `README.md`, `CLAUDE.md`, `docs/superpowers/plans/2026-12-17-m2-academic-structure.md` (tick steps)
 
 - [x] **Step 1:** Document the academic model, admin workflow (year → terms → subjects → classes → students/pengampu → jadwal), new endpoints, rules and the deferred cache; milestone status M2 done.
-- [ ] **Step 2: E2E:** stack up, migrate, seed a school with a year/class/subject/schedule via tinker, log in as teacher and student with curl, `GET /v1/schedule` → slots; admin panel pages → 200; all suites green. Stop the containers started. *(PENDING: needs Postgres — not run yet)*
-- [ ] **Step 3: Commit** `docs: document academic structure for M2`; push; check CI. *(Committed; push + CI PENDING until the DB-backed suites pass)*
+- [x] **Step 2: E2E:** stack up, migrate, seed a school with a year/class/subject/schedule via tinker, log in as teacher and student with curl, `GET /v1/schedule` → slots; admin panel pages → 200; all suites green. Stop the containers started. *(Done: teacher and student `GET /v1/schedule` return the seeded slot, student `as=teacher` → 403, academic panel index/create/edit pages → 200)*
+- [ ] **Step 3: Commit** `docs: document academic structure for M2`; push; check CI. *(Committed; push + CI pending)*

@@ -14,11 +14,11 @@ Design doc (source of truth for scope and milestones):
 Milestones: **M1 Tenancy & akun done** (DB roles + RLS, JWT auth with
 refresh rotation, platform and school panels, CSV member import, mobile login /
 school picker / role homes; plan `docs/superpowers/plans/2026-12-17-m1-tenancy-auth.md`).
-**M2 Struktur akademik: code complete, DB-backed tests pending** (academic
+**M2 Struktur akademik done** (academic
 years/terms, classes, enrollments, subjects, pengampu, weekly schedules;
-plan `docs/superpowers/plans/2026-12-17-m2-academic-structure.md`). The Pest
-suite and Rust integration tests for M2 were written but have not run yet
-(no Postgres when written): run `just test` before calling M2 done.
+plan `docs/superpowers/plans/2026-12-17-m2-academic-structure.md`; Pest and
+Rust integration suites green against Postgres + Redis, E2E smoke test
+passed).
 
 ## Architecture
 - `apps/mobile` — Flutter 3.47, flutter_bloc + go_router + dio. Feature-first:
