@@ -3,18 +3,32 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/data/auth_models.dart';
 import '../features/auth/presentation/auth_cubit.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/school_picker_page.dart';
 import '../features/auth/presentation/splash_page.dart';
 import '../features/home/presentation/home_page.dart';
+import '../features/schedule/presentation/schedule_page.dart';
 
 abstract final class Routes {
   static const splash = '/splash';
   static const login = '/login';
   static const pickSchool = '/pilih-sekolah';
   static const home = '/';
+  static const schedulePattern = '/jadwal/:role';
+
+  /// Weekly schedule as [role] (teacher or student).
+  static String schedule(SchoolRole role) => '/jadwal/${role.wire}';
 }
+
+/// Roles that have a weekly schedule page; anything else is not a valid
+/// `/jadwal/:role` path.
+SchoolRole? scheduleRoleFrom(String? wire) => switch (wire) {
+  'teacher' => SchoolRole.teacher,
+  'student' => SchoolRole.student,
+  _ => null,
+};
 
 /// Where the app must be for [state]; null means [location] is fine.
 String? redirectFor(AuthState state, String location) {
@@ -42,6 +56,15 @@ GoRouter buildRouter(AuthCubit auth) => GoRouter(
       builder: (_, _) => const SchoolPickerPage(),
     ),
     GoRoute(path: Routes.home, builder: (_, _) => const HomePage()),
+    GoRoute(
+      path: Routes.schedulePattern,
+      redirect: (_, state) =>
+          scheduleRoleFrom(state.pathParameters['role']) == null
+          ? Routes.home
+          : null,
+      builder: (_, state) =>
+          SchedulePage(role: scheduleRoleFrom(state.pathParameters['role'])!),
+    ),
   ],
 );
 

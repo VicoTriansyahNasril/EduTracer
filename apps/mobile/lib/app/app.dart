@@ -7,6 +7,7 @@ import '../core/network/auth_interceptor.dart';
 import '../features/auth/data/auth_api.dart';
 import '../features/auth/data/token_store.dart';
 import '../features/auth/presentation/auth_cubit.dart';
+import '../features/schedule/data/schedule_api.dart';
 import '../features/system/data/health_repository.dart';
 import '../features/system/presentation/health_cubit.dart';
 import 'router.dart';
@@ -27,6 +28,7 @@ class _EduTracerAppState extends State<EduTracerApp> {
   late final AuthCubit _auth = AuthCubit(_authApi, widget.tokens)..restore();
   late final HealthCubit _health = HealthCubit(HealthRepository(widget.api))
     ..check();
+  late final ScheduleApi _scheduleApi = ScheduleApi(widget.api.dio);
   late final GoRouter _router = buildRouter(_auth);
 
   @override
@@ -52,16 +54,19 @@ class _EduTracerAppState extends State<EduTracerApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider.value(value: _auth),
-        BlocProvider.value(value: _health),
-      ],
-      child: MaterialApp.router(
-        title: 'EduTracer',
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        routerConfig: _router,
+    return RepositoryProvider.value(
+      value: _scheduleApi,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: _auth),
+          BlocProvider.value(value: _health),
+        ],
+        child: MaterialApp.router(
+          title: 'EduTracer',
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          routerConfig: _router,
+        ),
       ),
     );
   }

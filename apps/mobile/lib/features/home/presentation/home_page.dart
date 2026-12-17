@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../auth/data/auth_models.dart';
 import '../../auth/presentation/auth_cubit.dart';
 import '../../auth/presentation/role_labels.dart';
 
 enum _MenuAction { changeSchool, logout }
 
-/// Role-based landing page. Each role's real content arrives in later
-/// milestones; for now every role gets a placeholder.
+/// Role-based landing page. Teachers and students can open their weekly
+/// schedule; the rest of each role's content arrives in later milestones.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -82,6 +84,12 @@ class _RoleHome extends StatelessWidget {
   final SchoolRole role;
   final String name;
 
+  String? get _scheduleLabel => switch (role) {
+    SchoolRole.teacher => 'Jadwal mengajar',
+    SchoolRole.student => 'Jadwal pelajaran',
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -89,17 +97,18 @@ class _RoleHome extends StatelessWidget {
       SchoolRole.teacher => (
         'Beranda Guru',
         Icons.co_present_outlined,
-        'Jadwal mengajar dan absensi kelas akan tampil di sini.',
+        'Absensi kelas akan tampil di sini.',
       ),
       SchoolRole.parent => (
         'Beranda Orang Tua',
         Icons.family_restroom_outlined,
-        'Perkembangan dan kehadiran anak akan tampil di sini.',
+        'Jadwal, perkembangan dan kehadiran anak akan tampil di sini '
+            'setelah sekolah menautkan akun Anda dengan akun anak.',
       ),
       SchoolRole.student => (
         'Beranda Siswa',
         Icons.backpack_outlined,
-        'Jadwal pelajaran dan tugas akan tampil di sini.',
+        'Tugas dan nilai akan tampil di sini.',
       ),
       SchoolRole.schoolAdmin => (
         'Beranda Admin Sekolah',
@@ -116,6 +125,14 @@ class _RoleHome extends StatelessWidget {
         Text('Halo, $name', style: theme.textTheme.titleMedium),
         const SizedBox(height: 12),
         Text(note, textAlign: TextAlign.center),
+        if (_scheduleLabel case final label?) ...[
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => context.push(Routes.schedule(role)),
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: Text(label),
+          ),
+        ],
       ],
     );
   }

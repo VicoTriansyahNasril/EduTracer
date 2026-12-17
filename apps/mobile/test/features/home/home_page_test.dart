@@ -5,6 +5,7 @@ import 'package:edutracer/features/home/presentation/home_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockAuth extends MockCubit<AuthState> implements AuthCubit {}
@@ -58,6 +59,49 @@ void main() {
       expect(find.text('SMA Satu'), findsOneWidget);
       expect(find.byType(SegmentedButton<SchoolRole>), findsNothing);
     });
+  });
+
+  testWidgets('teacher home links to the teaching schedule', (tester) async {
+    await pump(tester, _me([SchoolRole.teacher]));
+    expect(find.text('Jadwal mengajar'), findsOneWidget);
+    expect(find.text('Jadwal pelajaran'), findsNothing);
+  });
+
+  testWidgets('student home links to the class schedule', (tester) async {
+    await pump(tester, _me([SchoolRole.student]));
+    expect(find.text('Jadwal pelajaran'), findsOneWidget);
+    expect(find.text('Jadwal mengajar'), findsNothing);
+  });
+
+  testWidgets('parent home explains the missing child link', (tester) async {
+    await pump(tester, _me([SchoolRole.parent]));
+    expect(find.textContaining('menautkan akun Anda'), findsOneWidget);
+    expect(find.text('Jadwal mengajar'), findsNothing);
+    expect(find.text('Jadwal pelajaran'), findsNothing);
+  });
+
+  testWidgets('schedule button opens the role schedule route', (tester) async {
+    when(() => auth.state).thenReturn(Authenticated(_me([SchoolRole.student])));
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const HomePage()),
+        GoRoute(
+          path: '/jadwal/:role',
+          builder: (_, state) => Text('jadwal ${state.pathParameters['role']}'),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      BlocProvider<AuthCubit>.value(
+        value: auth,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+
+    await tester.tap(find.text('Jadwal pelajaran'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('jadwal student'), findsOneWidget);
   });
 
   testWidgets('teacher wins over parent and roles can be switched', (
