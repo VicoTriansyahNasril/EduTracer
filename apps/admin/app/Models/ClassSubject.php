@@ -64,4 +64,10 @@ class ClassSubject extends Model
     {
         return $this->hasMany(Assignment::class);
     }
+
+    /** @return HasMany<GradeItem, $this> */
+    public function gradeItems(): HasMany
+    {
+        return $this->hasMany(GradeItem::class);
+    }
 }

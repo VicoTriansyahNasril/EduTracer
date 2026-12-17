@@ -77,4 +77,16 @@ class School extends Model
     {
         return $this->hasMany(Assignment::class);
     }
+
+    /** @return HasMany<GradeItem, $this> */
+    public function gradeItems(): HasMany
+    {
+        return $this->hasMany(GradeItem::class);
+    }
+
+    /** @return HasMany<ReportCard, $this> */
+    public function reportCards(): HasMany
+    {
+        return $this->hasMany(ReportCard::class);
+    }
 }
