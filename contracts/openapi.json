@@ -129,6 +129,128 @@
         ]
       }
     },
+    "/v1/announcements": {
+      "get": {
+        "tags": [
+          "announcements"
+        ],
+        "summary": "Published announcements for the caller, newest first.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–100, default 20).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` from the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of announcements",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/announcements/{id}": {
+      "get": {
+        "tags": [
+          "announcements"
+        ],
+        "summary": "One published announcement for the caller's audience.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Announcement id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Announcement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, not published or not for the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/assignments": {
       "get": {
         "tags": [
@@ -3900,6 +4022,106 @@
           }
         }
       },
+      "Announcement": {
+        "type": "object",
+        "required": [
+          "id",
+          "audience",
+          "title",
+          "body",
+          "published_at"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/AnnouncementAudience"
+          },
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AnnouncementAudience": {
+        "type": "string",
+        "description": "`announcements.audience`.",
+        "enum": [
+          "all",
+          "parents",
+          "students",
+          "teachers"
+        ]
+      },
+      "AnnouncementPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementSummary"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "AnnouncementSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "audience",
+          "title",
+          "excerpt",
+          "published_at"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/AnnouncementAudience"
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "The start of the body (whitespace collapsed, at most 200 characters\nplus an ellipsis)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "ApiInfo": {
         "type": "object",
         "required": [
@@ -6678,6 +6900,10 @@
     {
       "name": "guardians",
       "description": "Parents linking children with invite codes"
+    },
+    {
+      "name": "announcements",
+      "description": "School announcements by audience (read only)"
     },
     {
       "name": "leave",

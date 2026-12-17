@@ -1,4 +1,5 @@
 pub mod academic;
+pub mod announcements;
 pub mod assignments;
 pub mod attendance;
 pub mod auth;

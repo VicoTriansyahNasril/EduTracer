@@ -5,8 +5,8 @@ use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
 use crate::notifications::Notification;
 use crate::routes::{
-    academic, assignments, attendance, auth, grades, guardians, health, leave_requests, me,
-    notifications, report_cards, school, uploads, v1, ws,
+    academic, announcements, assignments, attendance, auth, grades, guardians, health,
+    leave_requests, me, notifications, report_cards, school, uploads, v1, ws,
 };
 use crate::storage::PresignedRequest;
 
@@ -35,6 +35,7 @@ use crate::storage::PresignedRequest;
         guardians::link_child, guardians::my_children,
         leave_requests::create, leave_requests::list, leave_requests::detail,
         leave_requests::cancel, leave_requests::review,
+        announcements::list, announcements::detail,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
@@ -69,6 +70,8 @@ use crate::storage::PresignedRequest;
         leave_requests::LeaveRequest, leave_requests::LeaveRequestDetail,
         leave_requests::LeaveRequestPage, leave_requests::CreateLeaveRequest,
         leave_requests::ReviewLeaveRequest, domain::LeaveKind, domain::LeaveStatus,
+        announcements::Announcement, announcements::AnnouncementSummary,
+        announcements::AnnouncementPage, domain::AnnouncementAudience,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -82,6 +85,7 @@ use crate::storage::PresignedRequest;
         (name = "assignments", description = "Assignments, submissions and grading"),
         (name = "grades", description = "Grade items, score entry, students' grades and report cards"),
         (name = "guardians", description = "Parents linking children with invite codes"),
+        (name = "announcements", description = "School announcements by audience (read only)"),
         (name = "leave", description = "Leave requests (surat izin): submit, review, cancel"),
         (name = "files", description = "Attachment uploads and downloads via presigned object-storage URLs"),
     )

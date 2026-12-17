@@ -99,7 +99,7 @@ Parent self-service unlink (admins revoke); invites delivered by email/SMS (admi
 
 **Files:** `routes/announcements.rs` (`GET /v1/announcements` cursor, `GET /v1/announcements/{id}`); `tests/announcements.rs`.
 
-- [ ] **Step 1–4:** tests (audience filter by roles, other school invisible) → implement → run → commit `feat(api): list announcements`.
+- [x] **Step 1–4:** tests (audience filter by roles, other school invisible) → implement → run → commit `feat(api): list announcements`.
 
 ### Task 7: Mobile — parent home, link child, child views
 
