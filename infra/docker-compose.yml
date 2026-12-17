@@ -2,7 +2,8 @@
 # Ports are offset (55432, 56379, 81xx, 91xx) so they never collide with other local stacks.
 name: edutracer
 
-x-db-env: &db-env
+# The worker connects as the table owner (it processes jobs for every school).
+x-owner-db-env: &owner-db-env
   DATABASE_URL: postgres://${POSTGRES_USER:-edutracer}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-edutracer}
   REDIS_URL: redis://redis:6379
 
@@ -13,6 +14,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-edutracer}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-edutracer}
+      # Used by init/02-api-role.sh to create the restricted API login role.
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?set API_DB_PASSWORD in .env}
     ports: ["127.0.0.1:55432:5432"]
     volumes:
       - pg_data:/var/lib/postgresql
@@ -104,12 +107,17 @@ services:
       context: ../services
       args: { BIN: api }
     environment:
-      <<: *db-env
+      # Restricted role (member of app_api): Row-Level Security applies.
+      DATABASE_URL: postgres://edutracer_api:${API_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-edutracer}
+      REDIS_URL: redis://redis:6379
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
+      PROXY_HOPS: ${PROXY_HOPS:-0}
       API_ADDR: 0.0.0.0:8100
       RUST_LOG: info,api=debug,tower_http=info
     ports: ["127.0.0.1:8100:8100"]
     depends_on:
-      postgres: { condition: service_healthy }
+      admin: { condition: service_healthy } # migrations create grants and RLS policies
       redis: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "/app", "healthcheck"]
@@ -123,7 +131,7 @@ services:
       context: ../services
       args: { BIN: worker }
     environment:
-      <<: *db-env
+      <<: *owner-db-env
       RUST_LOG: info,worker=debug
     depends_on:
       admin: { condition: service_healthy } # migrations create outbox_jobs

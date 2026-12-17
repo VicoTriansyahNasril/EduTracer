@@ -47,8 +47,31 @@ gen-key:
 # Run every test suite (needs `just up` for database-backed tests)
 test: test-rust test-admin test-mobile
 
-test-rust:
-    cd services && cargo test --workspace
+# Rust tests use edutracer_rust_test (migrated by Laravel) as owner and as the API role.
+test-rust: migrate-rust-test
+    cd services && \
+      TEST_DATABASE_URL=postgres://${POSTGRES_USER:-edutracer}:${POSTGRES_PASSWORD}@localhost:55432/edutracer_rust_test \
+      TEST_API_DATABASE_URL=postgres://edutracer_api:${API_DB_PASSWORD}@localhost:55432/edutracer_rust_test \
+      TEST_REDIS_URL=redis://localhost:56379/15 \
+      cargo test --workspace
+
+# Create the API database roles and test databases on an existing volume (idempotent)
+db-roles:
+    {{compose}} exec -T -e API_DB_PASSWORD postgres sh /docker-entrypoint-initdb.d/02-api-role.sh
+    {{compose}} exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tc "SELECT 1 FROM pg_database WHERE datname = '"'"'edutracer_rust_test'"'"'" | grep -q 1 || createdb -U "$POSTGRES_USER" edutracer_rust_test'
+
+# Apply the Laravel migrations to the Rust test database
+migrate-rust-test:
+    {{compose}} exec -T -e DB_DATABASE=edutracer_rust_test admin php artisan migrate:fresh --force --no-interaction
+
+# Print a fresh ES256 key pair for JWT_PRIVATE_KEY / JWT_PUBLIC_KEY (newlines escaped)
+gen-jwt-keys:
+    #!/usr/bin/env sh
+    set -eu
+    key=$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt)
+    pub=$(printf '%s\n' "$key" | openssl ec -pubout 2>/dev/null)
+    printf 'JWT_PRIVATE_KEY="%s"\n' "$(printf '%s' "$key" | awk '{printf "%s\\n", $0}')"
+    printf 'JWT_PUBLIC_KEY="%s"\n' "$(printf '%s' "$pub" | awk '{printf "%s\\n", $0}')"
 
 test-admin:
     {{compose}} exec -e DB_DATABASE=edutracer_test admin php artisan test
