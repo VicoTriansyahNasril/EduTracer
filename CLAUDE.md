@@ -33,6 +33,11 @@ worker to S3, mobile Nilai / Nilai saya / Rapot; plan
 pengumuman & orang tua done** (invite codes, guardianships, parent read
 access via `student_id`, leave requests with review, announcements; plan
 `docs/superpowers/plans/2026-12-17-m6-leave-announcements-guardians.md`).
+**M7 Hardening done** (S3 orphan cleanup and retention purges in a worker
+maintenance loop, due-date reminders, Redis schedule cache versioned by
+Postgres triggers, `/metrics`, security headers, JSON body limit, write
+limiter, admin security headers, k6 load test; plan
+`docs/superpowers/plans/2026-12-17-m7-hardening.md`).
 
 ## Architecture
 - `apps/mobile` — Flutter 3.47, flutter_bloc + go_router + dio. Feature-first:
@@ -147,7 +152,7 @@ just lint | fmt | gen-api
   `[starts_at, ends_at)`. Overlap per class and per teacher, within one
   academic year, is checked by `AcademicRules` in the panel (not in the DB).
 - Child models fill `school_id` from their parent on save. Schedule reads are
-  not cached (cross-language invalidation deferred to M7).
+  cached in Redis since M7 (see Hardening).
 
 ### Attendance (M3)
 - Tables `attendance_sessions` (per class subject and date, `method`
@@ -224,8 +229,8 @@ just lint | fmt | gen-api
   path as M3. Parents read a linked child's assignments (M6).
 - Admin panel (school): read-only "Tugas" with submissions relation manager;
   file names and sizes only (no S3 client in PHP; `object_key` hidden).
-- Orphaned S3 objects (deleted rows, never-attached uploads) are left for an
-  M7 cleanup job.
+- Orphaned S3 objects (deleted rows, never-attached uploads) are removed by
+  the worker's maintenance loop (M7).
 
 ### Grades and report cards (M5)
 - Tables `grade_items` (per class subject and term; `kind`
@@ -257,8 +262,8 @@ just lint | fmt | gen-api
   `{school}/report_card/{card}/v{n}.pdf` through `storage::S3Writer`
   (`S3_INTERNAL_ENDPOINT` or `S3_ENDPOINT`), then bumps `version` with an
   optimistic check. Published cards notify the student once
-  (`report_card.published`, guarded by `notified_at`). Old PDF versions stay
-  in S3 until the M7 cleanup job.
+  (`report_card.published`, guarded by `notified_at`). Replaced/deleted PDFs
+  are queued by a trigger and deleted by the worker (M7).
 - `services/objstore`: shared SigV4 presigner (API re-exports it as
   `api::storage`).
 - Mobile `lib/features/grades`: Nilai (teacher), Nilai saya, Rapot; wide
@@ -289,6 +294,39 @@ just lint | fmt | gen-api
   Laravel `AnnouncementPublisher` writes notifications + one `push.notify`.
 - Mobile: `lib/features/{guardians,leave,announcements}`; student pages take
   `studentId` (route query `?anak=`), parent home = `ParentHome` chips.
+
+### Hardening (M7)
+- `storage_deletions` (owner-only queue): `SECURITY DEFINER` triggers queue
+  `attachments.object_key` on delete and a report card's old `pdf_key` on
+  change/delete. Object keys only ever come from these rows.
+- Worker `maintenance.rs` runs every `WORKER_MAINTENANCE_SECS` (300) under
+  `pg_try_advisory_lock(hashtext('edutracer.maintenance'))`: drain deletions
+  (S3 `DELETE`, 404 = done, failures retried with backoff), expire uploads
+  never attached after `UNATTACHED_UPLOAD_HOURS` (24), purge done/dead outbox
+  jobs (14/60 days), old refresh tokens (30), read notifications (180), then
+  `reminders::send_due` (`REMINDER_LEAD_HOURS` 24, `MAINTENANCE_BATCH` 500).
+- Reminders: `assignments.reminded_at` marks the one reminder per due date;
+  students without a submission + active guardians get `assignment.due_soon`.
+  The API clears `reminded_at` when `due_at` changes.
+- Schedule cache (`api/src/cache.rs`): `cache_versions.schedule` is bumped by
+  row triggers on academic_years, terms, classes, class_enrollments,
+  subjects, class_subjects and schedules (also Laravel writes); keys
+  `edutracer:schedule:{school}:{version}:{class:id|teacher:user:year|student:id:year}`,
+  TTL 10 min, cached only after the visibility check, Redis errors/timeouts
+  (250 ms) fall back to the database. Teacher renames may lag up to the TTL.
+- API hardening: `/metrics` (Prometheus text, `METRICS_TOKEN` bearer, 404
+  without it; labels = route templates, unknown paths `unmatched`);
+  `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` on every
+  response and `Cache-Control: no-store` on `/v1`; JSON bodies over 64 KiB →
+  `413 payload-too-large`; write limiter per user and group
+  (`WRITE_LIMIT_UPLOADS` 60, `WRITE_LIMIT_LEAVE_REQUESTS` 20,
+  `WRITE_LIMIT_COURSEWORK` 300 per `WRITE_LIMIT_WINDOW_SECS` 600) → `429`
+  with `Retry-After`, fails open.
+- Admin: global `SecurityHeaders` middleware (nosniff, SAMEORIGIN,
+  strict-origin-when-cross-origin, Permissions-Policy, HSTS over HTTPS). No
+  CSP yet (Filament/Livewire inline scripts).
+- Load test: `php artisan edutracer:seed-load` (refuses production) +
+  `loadtest/pagi.js` via `just seed-load` / `just load-test` (Docker k6).
 
 ## Risky / sensitive areas
 - **Tenancy**: every school-owned table has `school_id`. From M1 the API sets

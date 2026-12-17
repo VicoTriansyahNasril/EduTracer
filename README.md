@@ -229,6 +229,35 @@ nilai, rapot, tautkan anak, surat izin, pengumuman) diuji pada ponsel kecil 320x
 dan mendatar), tablet 1024x768 dan skala teks 2.0; layar nilai dan rapot
 memakai dua kolom mulai lebar 700 px.
 
+## Perawatan dan keamanan
+
+**Worker** menjalankan perawatan setiap 5 menit (satu instance saja lewat
+advisory lock Postgres): menghapus berkas S3 yang tidak lagi dipakai (lampiran
+yang dihapus, unggahan yang tidak pernah dilampirkan dalam 24 jam, PDF rapot
+versi lama), membersihkan job outbox lama, refresh token kedaluwarsa dan
+notifikasi lama yang sudah dibaca, lalu mengirim **pengingat tenggat**: siswa
+yang belum mengumpulkan dan orang tuanya mendapat notifikasi "Tenggat tugas"
+sekali, 24 jam sebelum tenggat (lagi bila tenggat diubah guru).
+
+**Jadwal** disimpan di cache Redis selama 10 menit; setiap perubahan data
+akademik di panel admin langsung membuat cache lama tidak terpakai (versi per
+sekolah yang dinaikkan trigger Postgres). Bila Redis mati, API membaca
+database.
+
+**API**: `GET /metrics` (format Prometheus, butuh `METRICS_TOKEN` sebagai
+bearer; tanpa variabel itu `404`), header keamanan di semua respons,
+`Cache-Control: no-store` di `/v1`, body JSON maksimal 64 KiB (`413`), dan
+batas tulis per pengguna (unggah 60, surat izin 20, tugas/nilai 300 per 10
+menit; `429` dengan `Retry-After`). Panel admin mengirim header keamanan
+(HSTS bila lewat HTTPS).
+
+Variabel lingkungan baru (semua opsional): worker `WORKER_MAINTENANCE_SECS`,
+`UNATTACHED_UPLOAD_HOURS`, `RETAIN_DONE_JOBS_DAYS`, `RETAIN_DEAD_JOBS_DAYS`,
+`RETAIN_REFRESH_TOKENS_DAYS`, `RETAIN_READ_NOTIFICATIONS_DAYS`,
+`MAINTENANCE_BATCH`, `REMINDER_LEAD_HOURS`; API `METRICS_TOKEN`,
+`WRITE_LIMIT_UPLOADS`, `WRITE_LIMIT_LEAVE_REQUESTS`, `WRITE_LIMIT_COURSEWORK`,
+`WRITE_LIMIT_WINDOW_SECS`.
+
 ## Uji beban
 
 Skenario k6 `loadtest/pagi.js` meniru jam sibuk pagi satu sekolah: 30 guru membuka sesi presensi dan menyimpan daftar hadir, sementara 300 siswa dan 300 orang tua membaca jadwal, presensi dan notifikasi (naik bertahap selama 2 menit). Ambang: p95 baca < 300 ms, p95 tulis < 500 ms, error < 1 %.
