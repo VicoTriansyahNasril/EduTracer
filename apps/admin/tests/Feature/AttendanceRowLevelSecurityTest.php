@@ -11,21 +11,6 @@ use Illuminate\Support\Facades\DB;
  * current school (WITH CHECK), notifications and device tokens to the
  * current user, and never allow deletes of attendance.
  */
-function asApiUser(?string $schoolId, ?string $userId, Closure $callback): mixed
-{
-    return DB::transaction(function () use ($schoolId, $userId, $callback) {
-        DB::statement('SET LOCAL ROLE app_api');
-        DB::select(
-            "SELECT set_config('app.school_id', ?, true), set_config('app.user_id', ?, true)",
-            [$schoolId ?? '', $userId ?? ''],
-        );
-        $result = $callback();
-        DB::statement('RESET ROLE');
-
-        return $result;
-    });
-}
-
 function seedAttendance(School $school): array
 {
     $chain = attendanceChain($school);

@@ -66,3 +66,19 @@ function attendanceSavepoint(Closure $fn): Closure
 {
     return fn () => DB::transaction($fn);
 }
+
+/** Runs $callback as the API role (RLS applies) with the given tenant settings. */
+function asApiUser(?string $schoolId, ?string $userId, Closure $callback): mixed
+{
+    return DB::transaction(function () use ($schoolId, $userId, $callback) {
+        DB::statement('SET LOCAL ROLE app_api');
+        DB::select(
+            "SELECT set_config('app.school_id', ?, true), set_config('app.user_id', ?, true)",
+            [$schoolId ?? '', $userId ?? ''],
+        );
+        $result = $callback();
+        DB::statement('RESET ROLE');
+
+        return $result;
+    });
+}

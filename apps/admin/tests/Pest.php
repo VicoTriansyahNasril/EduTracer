@@ -8,3 +8,4 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 
 require_once __DIR__.'/Support/attendance.php';
+require_once __DIR__.'/Support/assignments.php';
