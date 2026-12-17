@@ -1,11 +1,14 @@
 //! EduTracer mobile API.
 
+pub mod attendance;
 pub mod auth;
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod notifications;
 pub mod openapi;
 pub mod rate_limit;
+pub mod realtime;
 pub mod routes;
 pub mod state;
 

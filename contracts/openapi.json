@@ -129,6 +129,645 @@
         ]
       }
     },
+    "/v1/attendance/me/recap": {
+      "get": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "The calling student's counts per status in the active academic year.",
+        "operationId": "my_recap",
+        "responses": {
+          "200": {
+            "description": "Counts per status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recap"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/attendance/me/records": {
+      "get": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "The calling student's attendance records, newest first.",
+        "operationId": "my_records",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–100, default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` from the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRecordPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/attendance/scan": {
+      "post": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "A student records their own attendance by scanning the session's QR code:\n`present`, or `late` after the session's `late_after`. An existing record\n(e.g. set by the teacher) is returned unchanged.",
+        "operationId": "scan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Already recorded; existing record returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid-qr (malformed, expired, forged or unknown session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role | not-enrolled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "session-closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/attendance/sessions": {
+      "get": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "Sessions the caller may see, newest first (admins: all; teachers: the\nsubjects they teach, sessions they opened and their homeroom class).",
+        "operationId": "list_sessions",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "description": "Only sessions on this day.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "class_subject_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SessionStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–100, default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` from the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "Opens (or returns the existing) attendance session of a class subject.",
+        "description": "Idempotent per slot and day: an existing session for `(schedule_id, date)`\nor the class subject's open session for the same slot and day is returned\nwith `200`; a new session is created with `201`.",
+        "operationId": "open_session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Existing session for this slot and day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Session opened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "inactive-academic-year | future-date | invalid-schedule | weekday-mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Class subject not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "session-already-open: another slot or day of this class subject is still open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/attendance/sessions/{id}": {
+      "get": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "A session with its roster.",
+        "operationId": "session_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session and roster",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible to this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/attendance/sessions/{id}/close": {
+      "post": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "Closes the session (idempotent). By default every enrolled student\nwithout a record is marked `absent` (source `system`).",
+        "operationId": "close_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "mark_absent",
+            "in": "path",
+            "description": "Mark enrolled students without a record `absent` (default `true`).",
+            "required": true,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closed session and roster",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible to this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/attendance/sessions/{id}/qr": {
+      "get": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "The current QR token of an open QR session (rotates every 30 s).",
+        "operationId": "qr_token",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QrToken"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible to this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "session-closed | not-qr-session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/attendance/sessions/{id}/records": {
+      "put": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "Sets statuses of students in the session (manual source). Closed sessions\nstay editable for corrections. Only status changes notify.",
+        "operationId": "save_records",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRecordsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated session and roster",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad-request (1–200 records) | duplicate-student | note-too-long | not-enrolled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible to this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "tags": [
@@ -425,6 +1064,100 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClassDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible to this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/classes/{id}/attendance-recap": {
+      "get": {
+        "tags": [
+          "attendance"
+        ],
+        "summary": "Per-student counts of one class over a date range, across all its\nsubjects. For school admins, the homeroom teacher and the class's teachers.",
+        "operationId": "class_recap",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (default: the first day of this month in the school's timezone).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day, inclusive (default: today). At most 366 days after `from`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recap per enrolled student",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassRecap"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid-range | range-too-long",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -786,6 +1519,25 @@
           }
         }
       },
+      "AttendanceMethod": {
+        "type": "string",
+        "description": "`attendance_sessions.method`.",
+        "enum": [
+          "manual",
+          "qr"
+        ]
+      },
+      "AttendanceStatus": {
+        "type": "string",
+        "description": "`attendance_records.status`: Hadir, Terlambat, Sakit, Izin, Alpa.",
+        "enum": [
+          "present",
+          "late",
+          "sick",
+          "excused",
+          "absent"
+        ]
+      },
       "ClassDetail": {
         "type": "object",
         "required": [
@@ -847,6 +1599,35 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "ClassRecap": {
+        "type": "object",
+        "required": [
+          "class_id",
+          "from",
+          "to",
+          "students"
+        ],
+        "properties": {
+          "class_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "students": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentRecap"
+            }
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -1079,6 +1860,131 @@
           }
         }
       },
+      "MyRecord": {
+        "type": "object",
+        "required": [
+          "record",
+          "session_id",
+          "date",
+          "class",
+          "subject"
+        ],
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/ClassRef"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          }
+        }
+      },
+      "MyRecordPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyRecord"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "description": "One entry of a user's notification history.",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "body",
+          "data",
+          "created_at"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {
+            "type": "object",
+            "description": "Kind-specific fields (e.g. `session_id`, `status`)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "E.g. `attendance.recorded`."
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "OpenSessionRequest": {
+        "type": "object",
+        "required": [
+          "class_subject_id",
+          "method"
+        ],
+        "properties": {
+          "class_subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Default: today in the school's timezone. Future dates are rejected."
+          },
+          "method": {
+            "$ref": "#/components/schemas/AttendanceMethod"
+          },
+          "schedule_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Weekly slot; its weekday must match `date`."
+          }
+        }
+      },
       "PersonRef": {
         "type": "object",
         "required": [
@@ -1123,6 +2029,29 @@
           }
         }
       },
+      "QrToken": {
+        "type": "object",
+        "required": [
+          "token",
+          "expires_at",
+          "refresh_after_secs"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refresh_after_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fetch a new token after this many seconds."
+          },
+          "token": {
+            "type": "string",
+            "description": "Show as a QR code; rotates every 30 seconds."
+          }
+        }
+      },
       "Readiness": {
         "type": "object",
         "required": [
@@ -1142,6 +2071,93 @@
           }
         }
       },
+      "Recap": {
+        "type": "object",
+        "required": [
+          "counts"
+        ],
+        "properties": {
+          "academic_year_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Active academic year; `null` (all zeros) when the school has none."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/StatusCounts"
+          }
+        }
+      },
+      "Record": {
+        "type": "object",
+        "required": [
+          "id",
+          "student_id",
+          "status",
+          "source",
+          "recorded_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RecordSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttendanceStatus"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RecordInput": {
+        "type": "object",
+        "required": [
+          "student_id",
+          "status"
+        ],
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 255 characters."
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttendanceStatus"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RecordSource": {
+        "type": "string",
+        "description": "`attendance_records.source`: teacher (manual), student scan (qr),\nor marked `absent` when the session was closed (system).",
+        "enum": [
+          "manual",
+          "qr",
+          "system"
+        ]
+      },
       "RefreshRequest": {
         "type": "object",
         "required": [
@@ -1150,6 +2166,74 @@
         "properties": {
           "refresh_token": {
             "type": "string"
+          }
+        }
+      },
+      "RosterEntry": {
+        "type": "object",
+        "required": [
+          "student"
+        ],
+        "properties": {
+          "record": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Record",
+                "description": "`null` while the student has no record in this session."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "student": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        }
+      },
+      "SaveRecordsRequest": {
+        "type": "object",
+        "required": [
+          "records"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordInput"
+            },
+            "description": "1–200 records, one per student."
+          }
+        }
+      },
+      "ScanRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "ScanResult": {
+        "type": "object",
+        "required": [
+          "created",
+          "record",
+          "session"
+        ],
+        "properties": {
+          "created": {
+            "type": "boolean",
+            "description": "`false` when the student already had a record (it is returned unchanged)."
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "session": {
+            "$ref": "#/components/schemas/Session"
           }
         }
       },
@@ -1246,6 +2330,196 @@
           "student",
           "parent"
         ]
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "id",
+          "class_subject_id",
+          "date",
+          "method",
+          "status",
+          "opened_at",
+          "late_after",
+          "class",
+          "subject",
+          "can_manage"
+        ],
+        "properties": {
+          "can_manage": {
+            "type": "boolean",
+            "description": "Whether the caller may edit records, close the session and show the QR."
+          },
+          "class": {
+            "$ref": "#/components/schemas/ClassRef"
+          },
+          "class_subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Day of the session in the school's timezone."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "late_after": {
+            "type": "string",
+            "format": "date-time",
+            "description": "QR scans after this instant are recorded as `late`."
+          },
+          "method": {
+            "$ref": "#/components/schemas/AttendanceMethod"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "opened_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedule_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Weekly slot this session belongs to; `null` for ad hoc sessions."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          },
+          "teacher": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SessionDetail": {
+        "type": "object",
+        "required": [
+          "session",
+          "roster"
+        ],
+        "properties": {
+          "roster": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RosterEntry"
+            },
+            "description": "Students enrolled in the class, by name."
+          },
+          "session": {
+            "$ref": "#/components/schemas/Session"
+          }
+        }
+      },
+      "SessionPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SessionStatus": {
+        "type": "string",
+        "description": "`attendance_sessions.status`.",
+        "enum": [
+          "open",
+          "closed"
+        ]
+      },
+      "StatusCounts": {
+        "type": "object",
+        "required": [
+          "present",
+          "late",
+          "sick",
+          "excused",
+          "absent",
+          "total"
+        ],
+        "properties": {
+          "absent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "excused": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "late": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "present": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sick": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StudentRecap": {
+        "type": "object",
+        "required": [
+          "student",
+          "counts"
+        ],
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/StatusCounts"
+          },
+          "student": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        }
       },
       "SubjectRef": {
         "type": "object",
@@ -1413,6 +2687,10 @@
     {
       "name": "academic",
       "description": "Academic years, classes and schedules (read only)"
+    },
+    {
+      "name": "attendance",
+      "description": "Attendance sessions, QR scanning and recaps"
     }
   ]
 }

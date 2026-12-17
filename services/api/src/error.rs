@@ -31,6 +31,12 @@ pub enum ApiError {
     Forbidden(&'static str),
     #[error("not found")]
     NotFound,
+    /// `400` with a machine-readable slug (e.g. `invalid-qr`).
+    #[error("rejected: {0}")]
+    Rejected(&'static str),
+    /// `409` with a slug (e.g. `session-closed`).
+    #[error("conflict: {0}")]
+    Conflict(&'static str),
     #[error("too many requests")]
     TooManyRequests { retry_after: u64 },
     #[error("internal error")]
@@ -78,6 +84,8 @@ impl ApiError {
             ApiError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
             ApiError::Forbidden(_) => StatusCode::FORBIDDEN,
             ApiError::NotFound => StatusCode::NOT_FOUND,
+            ApiError::Rejected(_) => StatusCode::BAD_REQUEST,
+            ApiError::Conflict(_) => StatusCode::CONFLICT,
             ApiError::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,
             ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -86,7 +94,10 @@ impl ApiError {
     fn slug(&self) -> Option<&'static str> {
         match self {
             ApiError::BadRequest(_) => Some("bad-request"),
-            ApiError::Unauthorized(s) | ApiError::Forbidden(s) => Some(s),
+            ApiError::Unauthorized(s)
+            | ApiError::Forbidden(s)
+            | ApiError::Rejected(s)
+            | ApiError::Conflict(s) => Some(s),
             ApiError::TooManyRequests { .. } => Some("too-many-requests"),
             ApiError::NotFound | ApiError::Internal(_) => None,
         }

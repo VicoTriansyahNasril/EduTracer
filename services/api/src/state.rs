@@ -4,6 +4,7 @@ use sqlx::PgPool;
 
 use crate::auth::jwt::JwtKeys;
 use crate::config::Config;
+use crate::realtime::Realtime;
 
 /// Shared application state, cheap to clone.
 #[derive(Clone)]
@@ -11,6 +12,7 @@ pub struct AppState {
     /// Pool connected as the restricted API role (member of `app_api`): RLS applies.
     pub db: PgPool,
     pub redis: redis::Client,
+    pub realtime: Realtime,
     pub jwt: Arc<JwtKeys>,
     pub config: Arc<Config>,
 }
@@ -29,6 +31,7 @@ impl AppState {
         let jwt = JwtKeys::from_pem(&config.jwt_private_key_pem, &config.jwt_public_key_pem)?;
         Ok(Self {
             db,
+            realtime: Realtime::new(redis.clone()),
             redis,
             jwt: Arc::new(jwt),
             config: Arc::new(config),

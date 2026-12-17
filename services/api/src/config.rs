@@ -21,6 +21,8 @@ pub struct Config {
     pub proxy_hops: usize,
     pub login_max_failures: u32,
     pub login_window: Duration,
+    /// QR scans later than the slot start (or the opening time) plus this are `late`.
+    pub attendance_late_minutes: i32,
 }
 
 impl Config {
@@ -40,6 +42,7 @@ impl Config {
             proxy_hops: num("PROXY_HOPS", 0)?,
             login_max_failures: num("LOGIN_MAX_FAILURES", 5)?,
             login_window: Duration::from_secs(num("LOGIN_WINDOW_SECS", 900)?),
+            attendance_late_minutes: num("ATTENDANCE_LATE_MINUTES", 15)?,
         })
     }
 
@@ -63,6 +66,7 @@ impl Config {
             proxy_hops: 0,
             login_max_failures: 5,
             login_window: Duration::from_secs(900),
+            attendance_late_minutes: 15,
         }
     }
 }

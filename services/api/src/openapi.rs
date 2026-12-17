@@ -3,7 +3,8 @@ use utoipa::{Modify, OpenApi};
 
 use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
-use crate::routes::{academic, auth, health, me, school, v1};
+use crate::notifications::Notification;
+use crate::routes::{academic, attendance, auth, health, me, school, v1};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -14,6 +15,9 @@ use crate::routes::{academic, auth, health, me, school, v1};
         school::school, school::members,
         academic::active_academic_year, academic::classes, academic::class_detail,
         academic::class_schedule, academic::weekly_schedule,
+        attendance::open_session, attendance::list_sessions, attendance::session_detail,
+        attendance::save_records, attendance::close_session, attendance::qr_token, attendance::scan,
+        attendance::my_records, attendance::my_recap, attendance::class_recap,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
@@ -24,6 +28,13 @@ use crate::routes::{academic, auth, health, me, school, v1};
         academic::ClassDetail, academic::ClassSubjectItem, academic::ScheduleSlot,
         academic::WeeklySchedule, academic::ScheduleRole, academic::PersonRef,
         academic::SubjectRef, academic::ClassRef,
+        attendance::Session, attendance::Record, attendance::RosterEntry, attendance::SessionDetail,
+        attendance::SessionPage, attendance::OpenSessionRequest, attendance::RecordInput,
+        attendance::SaveRecordsRequest, attendance::QrToken, attendance::ScanRequest,
+        attendance::ScanResult, attendance::MyRecord, attendance::MyRecordPage,
+        attendance::StatusCounts, attendance::Recap, attendance::StudentRecap, attendance::ClassRecap,
+        domain::AttendanceStatus, domain::AttendanceMethod, domain::SessionStatus, domain::RecordSource,
+        Notification,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -31,6 +42,7 @@ use crate::routes::{academic, auth, health, me, school, v1};
         (name = "auth", description = "Sessions: login, token refresh, school selection"),
         (name = "school", description = "Data of the selected school"),
         (name = "academic", description = "Academic years, classes and schedules (read only)"),
+        (name = "attendance", description = "Attendance sessions, QR scanning and recaps"),
     )
 )]
 pub struct ApiDoc;
