@@ -1251,6 +1251,104 @@
         ]
       }
     },
+    "/v1/devices": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Registers the device's push token for the signed-in user (a token used\nby another account before is moved to this one). Pushes of every school\nthe user belongs to go to this device.",
+        "operationId": "register_device",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Registered"
+          },
+          "400": {
+            "description": "bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "missing-token | invalid-token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/devices/unregister": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Removes the device's push token (call before logging out).",
+        "operationId": "unregister_device",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnregisterDeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Removed (or was not registered to this user)"
+          },
+          "400": {
+            "description": "bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "missing-token | invalid-token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "tags": [
@@ -1270,6 +1368,162 @@
           },
           "401": {
             "description": "missing-token | invalid-token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "The caller's notifications in the selected school, newest first.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "unread",
+            "in": "path",
+            "description": "Only unread notifications.",
+            "required": true,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–100, default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` from the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications/read-all": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Marks every notification of the caller in this school read.",
+        "operationId": "read_all",
+        "responses": {
+          "204": {
+            "description": "All marked read"
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Marks one notification read (idempotent).",
+        "operationId": "read_one",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Notification id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Marked read"
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of the caller's notifications",
             "content": {
               "application/json": {
                 "schema": {
@@ -1452,6 +1706,45 @@
           },
           "404": {
             "description": "Not found or not visible to this user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/ws": {
+      "get": {
+        "tags": [
+          "realtime"
+        ],
+        "summary": "Opens the event stream. Frames are JSON text: `{type, school_id,\nuser_id, data}` with `type` `attendance.recorded` or\n`notification.created`; only events of the token's school are sent.",
+        "operationId": "ws",
+        "responses": {
+          "101": {
+            "description": "Switching to the WebSocket protocol"
+          },
+          "401": {
+            "description": "missing-token | invalid-token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
             "content": {
               "application/json": {
                 "schema": {
@@ -1709,6 +2002,31 @@
           }
         }
       },
+      "DevicePlatform": {
+        "type": "string",
+        "description": "`device_tokens.platform`.",
+        "enum": [
+          "android",
+          "ios",
+          "web"
+        ]
+      },
+      "DeviceRequest": {
+        "type": "object",
+        "required": [
+          "token",
+          "platform"
+        ],
+        "properties": {
+          "platform": {
+            "$ref": "#/components/schemas/DevicePlatform"
+          },
+          "token": {
+            "type": "string",
+            "description": "FCM registration token (1–4096 characters)."
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -1950,6 +2268,33 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "NotificationPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "unread_count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "unread_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unread notifications in this school (all pages)."
           }
         }
       },
@@ -2250,6 +2595,7 @@
         "description": "A weekly slot. Times are wall-clock times in the school's timezone\n(`HH:MM:SS`), half-open `[starts_at, ends_at)`; `day_of_week` is ISO\n(1 = Senin … 7 = Minggu).",
         "required": [
           "id",
+          "class_subject_id",
           "day_of_week",
           "starts_at",
           "ends_at",
@@ -2259,6 +2605,11 @@
         "properties": {
           "class": {
             "$ref": "#/components/schemas/ClassRef"
+          },
+          "class_subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Teaching assignment of this slot (used to open attendance sessions)."
           },
           "day_of_week": {
             "type": "integer",
@@ -2636,6 +2987,17 @@
           }
         }
       },
+      "UnregisterDeviceRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
       "WeeklySchedule": {
         "type": "object",
         "required": [
@@ -2691,6 +3053,14 @@
     {
       "name": "attendance",
       "description": "Attendance sessions, QR scanning and recaps"
+    },
+    {
+      "name": "notifications",
+      "description": "Notification history and push devices"
+    },
+    {
+      "name": "realtime",
+      "description": "WebSocket event stream"
     }
   ]
 }

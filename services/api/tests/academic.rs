@@ -221,6 +221,13 @@ async fn teacher_schedule_lists_only_own_slots() {
     assert_eq!(first["class"]["name"], "X-1");
     assert_eq!(first["subject"]["code"], "MTK");
     assert_eq!(first["teacher"]["id"], s(f.rina));
+    let class_subject: Uuid =
+        sqlx::query_scalar("SELECT class_subject_id FROM schedules WHERE id = $1")
+            .bind(f.slot_x1_math)
+            .fetch_one(&env.owner)
+            .await
+            .unwrap();
+    assert_eq!(first["class_subject_id"], s(class_subject));
 }
 
 #[tokio::test]

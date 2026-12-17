@@ -3,5 +3,7 @@ pub mod attendance;
 pub mod auth;
 pub mod health;
 pub mod me;
+pub mod notifications;
 pub mod school;
 pub mod v1;
+pub mod ws;

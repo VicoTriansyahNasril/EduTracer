@@ -4,7 +4,7 @@ use utoipa::{Modify, OpenApi};
 use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
 use crate::notifications::Notification;
-use crate::routes::{academic, attendance, auth, health, me, school, v1};
+use crate::routes::{academic, attendance, auth, health, me, notifications, school, v1, ws};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -18,6 +18,8 @@ use crate::routes::{academic, attendance, auth, health, me, school, v1};
         attendance::open_session, attendance::list_sessions, attendance::session_detail,
         attendance::save_records, attendance::close_session, attendance::qr_token, attendance::scan,
         attendance::my_records, attendance::my_recap, attendance::class_recap,
+        notifications::list, notifications::read_one, notifications::read_all,
+        notifications::register_device, notifications::unregister_device, ws::ws,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
@@ -34,7 +36,8 @@ use crate::routes::{academic, attendance, auth, health, me, school, v1};
         attendance::ScanResult, attendance::MyRecord, attendance::MyRecordPage,
         attendance::StatusCounts, attendance::Recap, attendance::StudentRecap, attendance::ClassRecap,
         domain::AttendanceStatus, domain::AttendanceMethod, domain::SessionStatus, domain::RecordSource,
-        Notification,
+        Notification, notifications::NotificationPage, notifications::DeviceRequest,
+        notifications::UnregisterDeviceRequest, domain::DevicePlatform,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -43,6 +46,8 @@ use crate::routes::{academic, attendance, auth, health, me, school, v1};
         (name = "school", description = "Data of the selected school"),
         (name = "academic", description = "Academic years, classes and schedules (read only)"),
         (name = "attendance", description = "Attendance sessions, QR scanning and recaps"),
+        (name = "notifications", description = "Notification history and push devices"),
+        (name = "realtime", description = "WebSocket event stream"),
     )
 )]
 pub struct ApiDoc;

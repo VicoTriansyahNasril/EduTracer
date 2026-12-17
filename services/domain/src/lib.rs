@@ -191,6 +191,15 @@ db_enum!(
     }
 );
 
+db_enum!(
+    /// `device_tokens.platform`.
+    DevicePlatform {
+        Android => "android",
+        Ios => "ios",
+        Web => "web",
+    }
+);
+
 /// One push message for one user.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PushItem {

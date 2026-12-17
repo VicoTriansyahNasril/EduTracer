@@ -20,6 +20,8 @@ pub fn router() -> Router<AppState> {
         .merge(super::school::router())
         .merge(super::academic::router())
         .merge(super::attendance::router())
+        .merge(super::notifications::router())
+        .route("/ws", get(super::ws::ws))
 }
 
 /// Basic information about API v1.

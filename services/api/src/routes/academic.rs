@@ -111,6 +111,8 @@ pub struct ClassDetail {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ScheduleSlot {
     pub id: Uuid,
+    /// Teaching assignment of this slot (used to open attendance sessions).
+    pub class_subject_id: Uuid,
     pub day_of_week: i16,
     #[schema(value_type = String, example = "07:00:00")]
     pub starts_at: NaiveTime,
@@ -186,7 +188,7 @@ macro_rules! class_columns {
 
 macro_rules! slot_columns {
     () => {
-        "SELECT s.id, s.day_of_week, s.starts_at, s.ends_at, s.room,
+        "SELECT s.id, s.class_subject_id, s.day_of_week, s.starts_at, s.ends_at, s.room,
                 c.id AS class_id, c.name AS class_name,
                 sub.id AS subject_id, sub.code AS subject_code, sub.name AS subject_name,
                 t.id AS teacher_id, t.name AS teacher_name
@@ -229,6 +231,7 @@ impl From<ClassRow> for ClassSummary {
 #[derive(sqlx::FromRow)]
 struct SlotRow {
     id: Uuid,
+    class_subject_id: Uuid,
     day_of_week: i16,
     starts_at: NaiveTime,
     ends_at: NaiveTime,
@@ -246,6 +249,7 @@ impl From<SlotRow> for ScheduleSlot {
     fn from(r: SlotRow) -> Self {
         ScheduleSlot {
             id: r.id,
+            class_subject_id: r.class_subject_id,
             day_of_week: r.day_of_week,
             starts_at: r.starts_at,
             ends_at: r.ends_at,
