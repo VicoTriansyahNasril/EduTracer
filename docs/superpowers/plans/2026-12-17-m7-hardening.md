@@ -78,8 +78,8 @@ Real FCM sender and Firebase app config; production S3 and bucket lifecycle poli
 
 **Files:** `services/api/src/cache.rs`, `routes/academic.rs`; tests `tests/schedule_cache.rs`.
 
-- [ ] **Step 1: Failing tests**: second read served from Redis (DB row changed behind the cache's back without a version bump is not visible), a bump (insert slot as owner) shows the change, personal schedules are keyed per user/student, Redis down → still 200.
-- [ ] **Step 2–4:** implement → run → commit `perf(api): cache weekly schedules in Redis`.
+- [x] **Step 1: Failing tests**: second read served from Redis (DB row changed behind the cache's back without a version bump is not visible), a bump (insert slot as owner) shows the change, personal schedules are keyed per user/student, Redis down → still 200.
+- [x] **Step 2–4:** implement → run → commit `perf(api): cache weekly schedules in Redis`.
 
 ### Task 5: API — metrics, security headers, body limit, write limiter
 

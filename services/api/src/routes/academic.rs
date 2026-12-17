@@ -7,6 +7,8 @@
 //! database: a school admin sees every class, a teacher the classes they are
 //! homeroom teacher of or teach a subject in, a student their enrolled class,
 //! a parent nothing yet (parent–child links arrive in M6).
+//!
+//! Schedules are cached in Redis after the visibility check ([`cache`]).
 
 use axum::Json;
 use axum::Router;
@@ -19,6 +21,7 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use crate::auth::extract::SchoolUser;
+use crate::cache;
 use crate::db::{self, Tx};
 use crate::error::{ApiError, ApiQuery, Problem};
 use crate::routes::school::current_roles;
@@ -37,20 +40,20 @@ pub fn router() -> Router<AppState> {
 // Response types
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct PersonRef {
     pub id: Uuid,
     pub name: String,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct SubjectRef {
     pub id: Uuid,
     pub code: String,
     pub name: String,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ClassRef {
     pub id: Uuid,
     pub name: String,
@@ -108,7 +111,7 @@ pub struct ClassDetail {
 /// A weekly slot. Times are wall-clock times in the school's timezone
 /// (`HH:MM:SS`), half-open `[starts_at, ends_at)`; `day_of_week` is ISO
 /// (1 = Senin … 7 = Minggu).
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ScheduleSlot {
     pub id: Uuid,
     /// Teaching assignment of this slot (used to open attendance sessions).
@@ -533,13 +536,24 @@ pub async fn class_schedule(
         .await?
         .ok_or(ApiError::NotFound)?;
 
+    let key = cache::schedule_key(
+        user.school_id,
+        cache::schedule_version(&mut tx).await?,
+        &format!("class:{id}"),
+    );
+    if let Some(slots) = cache::get(&state.redis, &key).await {
+        tx.commit().await?;
+        return Ok(Json(slots));
+    }
     let rows: Vec<SlotRow> =
         sqlx::query_as(concat!(slot_columns!(), " WHERE c.id = $1", slot_order!()))
             .bind(id)
             .fetch_all(&mut *tx)
             .await?;
     tx.commit().await?;
-    Ok(Json(rows.into_iter().map(Into::into).collect()))
+    let slots: Vec<ScheduleSlot> = rows.into_iter().map(Into::into).collect();
+    cache::put(&state.redis, &key, &slots).await;
+    Ok(Json(slots))
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -586,6 +600,26 @@ pub async fn weekly_schedule(
         }));
     };
 
+    // Teacher view: the slots the user teaches; student view: the class of
+    // `student` (the user or a linked child), so keys are per person.
+    let variant = match role {
+        ScheduleRole::Teacher => format!("teacher:{}:{year}", user.user_id),
+        ScheduleRole::Student => format!("student:{student}:{year}"),
+    };
+    let key = cache::schedule_key(
+        user.school_id,
+        cache::schedule_version(&mut tx).await?,
+        &variant,
+    );
+    if let Some(slots) = cache::get(&state.redis, &key).await {
+        tx.commit().await?;
+        return Ok(Json(WeeklySchedule {
+            role,
+            academic_year_id: Some(year),
+            slots,
+        }));
+    }
+
     let sql = match role {
         ScheduleRole::Teacher => concat!(
             slot_columns!(),
@@ -606,11 +640,13 @@ pub async fn weekly_schedule(
     };
     let rows: Vec<SlotRow> = query.fetch_all(&mut *tx).await?;
     tx.commit().await?;
+    let slots: Vec<ScheduleSlot> = rows.into_iter().map(Into::into).collect();
+    cache::put(&state.redis, &key, &slots).await;
 
     Ok(Json(WeeklySchedule {
         role,
         academic_year_id: Some(year),
-        slots: rows.into_iter().map(Into::into).collect(),
+        slots,
     }))
 }
 
