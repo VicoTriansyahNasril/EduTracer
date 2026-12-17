@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SchoolRole;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -53,11 +54,28 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * M0: only platform admins may enter the admin panel.
-     * M1 adds the per-school panel (Filament tenancy) for school_admin members.
+     * platform: active platform admins only.
+     * school:   active users who administer at least one active school.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_active && $this->is_platform_admin;
+        if (! $this->is_active) {
+            return false;
+        }
+
+        return match ($panel->getId()) {
+            'platform' => $this->is_platform_admin,
+            'school' => $this->administeredSchools()->exists(),
+            default => false,
+        };
+    }
+
+    /** @return BelongsToMany<School, $this> */
+    public function administeredSchools(): BelongsToMany
+    {
+        return $this->schools()
+            ->wherePivot('role', SchoolRole::SchoolAdmin->value)
+            ->wherePivot('status', 'active')
+            ->where('schools.is_active', true);
     }
 }
