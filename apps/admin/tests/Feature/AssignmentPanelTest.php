@@ -73,6 +73,6 @@ it('shows attachments and submissions of an assignment', function () {
 
 it('labels submission statuses and attachment purposes', function () {
     expect(array_map(fn ($c) => $c->value, SubmissionStatus::cases()))->toBe(['submitted', 'graded'])
-        ->and(array_map(fn ($c) => $c->value, AttachmentPurpose::cases()))->toBe(['assignment', 'submission'])
+        ->and(array_map(fn ($c) => $c->value, AttachmentPurpose::cases()))->toBe(['assignment', 'submission', 'leave_request'])
         ->and(SubmissionStatus::Submitted->getLabel())->toBe('Dikumpulkan');
 });

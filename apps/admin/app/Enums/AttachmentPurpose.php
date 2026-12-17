@@ -9,12 +9,14 @@ enum AttachmentPurpose: string implements HasLabel
 {
     case Assignment = 'assignment';
     case Submission = 'submission';
+    case LeaveRequest = 'leave_request';
 
     public function getLabel(): string
     {
         return match ($this) {
             self::Assignment => 'Lampiran tugas',
             self::Submission => 'Lampiran pengumpulan',
+            self::LeaveRequest => 'Lampiran surat izin',
         };
     }
 }

@@ -89,4 +89,28 @@ class School extends Model
     {
         return $this->hasMany(ReportCard::class);
     }
+
+    /** @return HasMany<GuardianInvite, $this> */
+    public function guardianInvites(): HasMany
+    {
+        return $this->hasMany(GuardianInvite::class);
+    }
+
+    /** @return HasMany<Guardianship, $this> */
+    public function guardianships(): HasMany
+    {
+        return $this->hasMany(Guardianship::class);
+    }
+
+    /** @return HasMany<LeaveRequest, $this> */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
+    /** @return HasMany<Announcement, $this> */
+    public function announcements(): HasMany
+    {
+        return $this->hasMany(Announcement::class);
+    }
 }
