@@ -1,0 +1,135 @@
+# EduTracer local stack. Run from the repo root with `just up` (or `just up-full`).
+# Ports are offset (55432, 56379, 81xx, 91xx) so they never collide with other local stacks.
+name: edutracer
+
+x-db-env: &db-env
+  DATABASE_URL: postgres://${POSTGRES_USER:-edutracer}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-edutracer}
+  REDIS_URL: redis://redis:6379
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-edutracer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-edutracer}
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - pg_data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:56379:6379"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible object storage (RustFS; MinIO community images are no longer published).
+  s3:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-edutracer}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports: ["127.0.0.1:9100:9000", "127.0.0.1:9101:9001"]
+    volumes: [s3_data:/data]
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports: ["127.0.0.1:8125:8025", "127.0.0.1:1125:1025"]
+
+  # Laravel + Filament admin (owns database migrations; runs them on start in dev).
+  admin:
+    build:
+      context: ../apps/admin
+      target: dev
+    environment:
+      APP_NAME: "EduTracer Admin"
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_KEY: ${APP_KEY:?set APP_KEY in .env (just gen-key)}
+      APP_URL: http://localhost:8101
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${POSTGRES_DB:-edutracer}
+      DB_USERNAME: ${POSTGRES_USER:-edutracer}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_CLIENT: phpredis
+      SESSION_DRIVER: redis
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: sync
+      HASH_DRIVER: argon2id
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      LOG_CHANNEL: stderr
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    command: >
+      sh -c "composer install --no-interaction --no-progress &&
+             php artisan migrate --force &&
+             php artisan db:seed --force &&
+             php artisan filament:assets &&
+             frankenphp php-server --listen :8080 --root public/"
+    ports: ["127.0.0.1:8101:8080"]
+    volumes:
+      - ../apps/admin:/app
+      - admin_vendor:/app/vendor
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/up >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  api:
+    profiles: [full]
+    build:
+      context: ../services
+      args: { BIN: api }
+    environment:
+      <<: *db-env
+      API_ADDR: 0.0.0.0:8100
+      RUST_LOG: info,api=debug,tower_http=info
+    ports: ["127.0.0.1:8100:8100"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    profiles: [full]
+    build:
+      context: ../services
+      args: { BIN: worker }
+    environment:
+      <<: *db-env
+      RUST_LOG: info,worker=debug
+    depends_on:
+      admin: { condition: service_healthy } # migrations create outbox_jobs
+
+volumes:
+  pg_data:
+  redis_data:
+  s3_data:
+  admin_vendor:
