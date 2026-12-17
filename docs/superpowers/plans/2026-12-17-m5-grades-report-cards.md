@@ -70,9 +70,9 @@ Parent views of grades and report cards and parent notifications (M6 guardianshi
 - `report_cards`: `school_id`, `student_id` fk users cascade, `class_id`, `term_id`, `status varchar(16) default 'draft'`, `homeroom_note text null`, `data jsonb null`, `version integer default 0`, `pdf_key varchar(512) null unique`, `rendered_at`, `render_error text null`, `published_at`, `published_by` null fk users, `notified_at`; CHECK status; CHECK `(status = 'published') = (published_at IS NOT NULL)`; `UNIQUE (student_id, term_id)`; composite FKs to classes and terms CASCADE; indexes `school_id`, `(class_id, term_id)`, `term_id`.
 - RLS/grants: `grade_items`, `grades` `SELECT, INSERT, UPDATE, DELETE` (`FOR ALL` policies); `report_cards` `SELECT` only.
 
-- [ ] **Step 1: Failing Pest tests:** schema — rejects invalid kinds/statuses/weights/scores, one grade per student and item, one report card per student and term, composite keys block cross-school references, deleting an assignment keeps the grade item and clears the link, published requires published_at; RLS — hides other schools' rows (dataset over the three tables), nothing without tenant, api role writes grade rows for its school, rejects writes for another school, api role cannot write report cards.
-- [ ] **Step 2: Run** `php artisan test --filter=Grade` → FAIL. **Step 3: Implement.** **Step 4: Run** full Pest → PASS.
-- [ ] **Step 5: Commit** `feat(db): add grade item, grade and report card tables with rls`.
+- [x] **Step 1: Failing Pest tests:** schema — rejects invalid kinds/statuses/weights/scores, one grade per student and item, one report card per student and term, composite keys block cross-school references, deleting an assignment keeps the grade item and clears the link, published requires published_at; RLS — hides other schools' rows (dataset over the three tables), nothing without tenant, api role writes grade rows for its school, rejects writes for another school, api role cannot write report cards.
+- [x] **Step 2: Run** `php artisan test --filter=Grade` → FAIL. **Step 3: Implement.** **Step 4: Run** full Pest → PASS.
+- [x] **Step 5: Commit** `feat(db): add grade item, grade and report card tables with rls`.
 
 ### Task 2: Admin — grades read only, report cards workflow, PDF download
 
@@ -87,9 +87,9 @@ Parent views of grades and report cards and parent notifications (M6 guardianshi
 - `ReportCardService::publish(ReportCard, User)`, `revertToDraft(ReportCard)`, `rerender(ReportCard)`.
 - `S3Presigner::fromConfig()?->presignGet(key, filename, ttl): string` (null when unconfigured → action hidden).
 
-- [ ] **Step 1: Failing tests:** grade items list own tenant only with counts, view shows scores; report cards page 200/404 per tenant; create drafts per enrolled student + jobs, idempotent, rejects foreign class/term; publish sets fields + refresh job; revert; note editable only on drafts; enum values match domain; presigner matches the Rust vector and hides secrets.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** full Pest + `pint --test` → PASS.
-- [ ] **Step 5: Commit** `feat(admin): manage report cards and show grades`.
+- [x] **Step 1: Failing tests:** grade items list own tenant only with counts, view shows scores; report cards page 200/404 per tenant; create drafts per enrolled student + jobs, idempotent, rejects foreign class/term; publish sets fields + refresh job; revert; note editable only on drafts; enum values match domain; presigner matches the Rust vector and hides secrets.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** full Pest + `pint --test` → PASS.
+- [x] **Step 5: Commit** `feat(admin): manage report cards and show grades`.
 
 ### Task 3: Shared object-store crate and grading domain
 
@@ -98,9 +98,9 @@ Parent views of grades and report cards and parent notifications (M6 guardianshi
 - Modify: `services/Cargo.toml` (member), `services/api/Cargo.toml`, `services/api/src/storage/mod.rs` (re-export), `services/domain/src/lib.rs` (`GradeKind`, `ReportCardStatus`, `grading`, `ReportCardRender`, `job_kind::REPORT_CARD_RENDER`)
 - Test: moved unit tests; `domain` unit tests for `grading`.
 
-- [ ] **Step 1: Failing tests:** `weighted_average` (empty → None, weights, rounding, zero max guarded), `overall_average`, enum round trips; presigner tests keep passing from the new crate.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** `cargo test --workspace` → PASS; fmt/clippy.
-- [ ] **Step 5: Commit** `refactor(services): share object storage presigning and grading rules`.
+- [x] **Step 1: Failing tests:** `weighted_average` (empty → None, weights, rounding, zero max guarded), `overall_average`, enum round trips; presigner tests keep passing from the new crate.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** `cargo test --workspace` → PASS; fmt/clippy.
+- [x] **Step 5: Commit** `refactor(services): share object storage presigning and grading rules`.
 
 ### Task 4: API — grade items, score entry, student grades
 
@@ -117,9 +117,9 @@ Parent views of grades and report cards and parent notifications (M6 guardianshi
 - `POST /v1/grade-items/{id}/sync` → `GradeItemDetail` | `409 not-linked`.
 - `GET /v1/me/grades?term_id` (student) → `MyGrades { terms: [Term], term: Term?, subjects: [SubjectGrades { class_subject_id, subject, teacher, average, items: [MyGradeItem] }], average }`.
 
-- [ ] **Step 1: Failing tests:** `teacher_creates_items_and_enters_scores_with_notifications`, `create_rejects_foreign_untaught_and_wrong_term`, `scores_for_unenrolled_or_out_of_range_are_rejected_atomically`, `clearing_a_score_and_resaving_same_value_is_silent`, `homeroom_reads_but_cannot_write`, `import_and_sync_from_assignment`, `update_guards_max_score_and_delete_cascades`, `student_sees_own_grades_with_weighted_averages`, `parent_and_other_school_have_no_access`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; `just gen-api`; fmt/clippy.
-- [ ] **Step 5: Commit** `feat(api): add grade items, score entry and student grades`.
+- [x] **Step 1: Failing tests:** `teacher_creates_items_and_enters_scores_with_notifications`, `create_rejects_foreign_untaught_and_wrong_term`, `scores_for_unenrolled_or_out_of_range_are_rejected_atomically`, `clearing_a_score_and_resaving_same_value_is_silent`, `homeroom_reads_but_cannot_write`, `import_and_sync_from_assignment`, `update_guards_max_score_and_delete_cascades`, `student_sees_own_grades_with_weighted_averages`, `parent_and_other_school_have_no_access`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; `just gen-api`; fmt/clippy.
+- [x] **Step 5: Commit** `feat(api): add grade items, score entry and student grades`.
 
 ### Task 5: API — report cards for students
 
@@ -133,9 +133,9 @@ Parent views of grades and report cards and parent notifications (M6 guardianshi
 - `GET /v1/report-cards/{id}` → `ReportCard` | `404`.
 - `GET /v1/report-cards/{id}/download` → `PresignedRequest` | `404` | `409 pdf-not-ready` | `503 storage-not-configured`.
 
-- [ ] **Step 1: Failing tests:** student lists only own published cards; draft and other student's card 404; download presigns the stored key with a `rapot-…pdf` file name; not rendered → 409; staff/parent → 403 on the list.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; gen-api; fmt/clippy.
-- [ ] **Step 5: Commit** `feat(api): let students read and download published report cards`.
+- [x] **Step 1: Failing tests:** student lists only own published cards; draft and other student's card 404; download presigns the stored key with a `rapot-…pdf` file name; not rendered → 409; staff/parent → 403 on the list.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; gen-api; fmt/clippy.
+- [x] **Step 5: Commit** `feat(api): let students read and download published report cards`.
 
 ### Task 6: Worker — render report cards to PDF
 
@@ -149,9 +149,9 @@ Parent views of grades and report cards and parent notifications (M6 guardianshi
 - `report_card::render(db, writer, payload) -> Outcome`: loads card (missing → Done), snapshot (draft or `refresh`), PDF, upload `v{version+1}`, update card, notify once when published.
 - `Ctx` gains `objects: Arc<dyn ObjectWriter>`.
 
-- [ ] **Step 1: Failing tests:** pdf — header/trailer/xref offsets, escaping of `()\\`, WinAnsi mapping, multi-page; render — draft snapshot with weighted averages and attendance counts, PDF uploaded under the card's school key, published card notifies once across two runs, frozen snapshot after publish, missing card → Done, storage failure → Retry/Dead and card untouched.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; fmt/clippy.
-- [ ] **Step 5: Commit** `feat(worker): render report card pdfs into object storage`.
+- [x] **Step 1: Failing tests:** pdf — header/trailer/xref offsets, escaping of `()\\`, WinAnsi mapping, multi-page; render — draft snapshot with weighted averages and attendance counts, PDF uploaded under the card's school key, published card notifies once across two runs, frozen snapshot after publish, missing card → Done, storage failure → Retry/Dead and card untouched.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; fmt/clippy.
+- [x] **Step 5: Commit** `feat(worker): render report card pdfs into object storage`.
 
 ### Task 7: Mobile — grades and report cards
 
@@ -160,20 +160,26 @@ Parent views of grades and report cards and parent notifications (M6 guardianshi
 - Modify: `lib/core/ui/responsive.dart` (`AdaptiveGrid`), `app/app.dart`, `app/router.dart`, `home_page.dart`
 - Test: `test/features/grades/{grades_api_test,grades_pages_test,grades_layout_test}.dart`, router/home tests
 
-- [ ] **Step 1: Failing tests:** models parse; API paths/bodies/error mapping; cubits; pages render, save scores, create items, download PDF; every page on all test devices without overflow, inside the safe area, bottom actions above the home indicator, two columns at ≥700 px; router and home entries.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** `flutter analyze && flutter test` → PASS; `dart format`.
-- [ ] **Step 5: Commit** `feat(mobile): enter grades and show grades and report cards`.
+- [x] **Step 1: Failing tests:** models parse; API paths/bodies/error mapping; cubits; pages render, save scores, create items, download PDF; every page on all test devices without overflow, inside the safe area, bottom actions above the home indicator, two columns at ≥700 px; router and home entries.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** `flutter analyze && flutter test` → PASS; `dart format`.
+- [x] **Step 5: Commit** `feat(mobile): enter grades and show grades and report cards`.
 
 ### Task 8: Docs, end-to-end verification, push
 
 **Files:** `README.md`, `CLAUDE.md`, `infra/docker-compose.yml` (worker + admin S3 env), this plan
 
-- [ ] **Step 1:** Document grades, report cards, worker storage env, permissions, endpoints; milestone status M5 done.
-- [ ] **Step 2: E2E:** throwaway DB migrated, throwaway RustFS with generated credentials, API and worker run natively; curl: teacher creates items and scores → student sees averages → drafts + publish (tinker/service) → worker renders → student notification → download URL returns a `%PDF` file. Drop the DB, remove the container.
-- [ ] **Step 3: Commit** `docs: document grades and report cards for M5`; push once; check CI.
+- [x] **Step 1:** Document grades, report cards, worker storage env, permissions, endpoints; milestone status M5 done.
+- [x] **Step 2: E2E:** throwaway DB migrated, throwaway RustFS with generated credentials, API and worker run natively; curl: teacher creates items and scores → student sees averages → drafts + publish (tinker/service) → worker renders → student notification → download URL returns a `%PDF` file. Drop the DB, remove the container.
+- [x] **Step 3: Commit** `docs: document grades and report cards for M5`; push once; check CI.
 
 ---
 
 ## Implementation notes
 
-(filled in while implementing)
+- `notifications::queue` moved out of `assignments/notify.rs` so grades reuse the same user_notifications + one `push.notify` job path; realtime kinds `grade.recorded` and `report_card.published` (the latter only stored, the worker publishes no WebSocket events).
+- Unrelated flaky test fixed in its own commit (`api/tests/auth.rs`): the unknown-email login test used a fixed address, so the Redis login limiter counted failures across runs and answered 429 instead of 401; it now uses a random address.
+- Worker integration tests insert closed attendance sessions (`status = 'closed'`, `closed_at`) because the schema allows one open session per class subject.
+- The PDF shows dates in Indonesian (`13 Juli 2026 s.d. 19 Desember 2026`, `Dibuat oleh EduTracer pada 17 Desember 2026`), added after the E2E showed raw ISO strings. Drafts carry a "DRAF" mark.
+- Mobile: `GradesApi` reuses `/v1/me/class-subjects`, `/v1/academic-years/active` (404 → no terms) and `/v1/assignments?class_subject_id=` (assignment picker for import). The report card download opens the presigned URL through `UrlOpener`. `AverageCard` scales its number down at text scale 2.0 on 320 px (overflow found by the layout test).
+- `infra/docker-compose.yml`: worker gets `S3_INTERNAL_ENDPOINT=http://s3:9000` and the S3 credentials; admin gets `S3_PUBLIC_ENDPOINT` and credentials for PDF download links. `.env.example` was not touched (agents may not read or write `.env*`); the variables are documented in README/CLAUDE.md.
+- E2E (throwaway database, throwaway RustFS with generated credentials, API and worker run natively, admin actions through `ReportCardService` in tinker): teacher created UTS (weight 2) and Kuis (max 50) items, saved scores (200), out-of-range 400, other teacher's subject 403; homeroom teacher read the roster (`can_manage=false`) and got 403 on writes; student average 83.33 then 85.0 after a grade item imported 18/20 from a graded assignment (second link 409); student got `grade.recorded` notifications and 403 on staff lists. Drafts for the class rendered by the worker (`v1.pdf`, not visible to the student); publish with a homeroom note → worker re-rendered, notified once (`report_card.published`); other student 404 on read and download; teacher 403 on the list; download URL returned `application/pdf` with `attachment; filename="rapot-ani-wulandari-semester-ganjil.pdf"`, `%PDF-1.4 … %%EOF`, opened by macOS PDFKit (1 page, expected text). The PHP presigner's URL returned the same bytes from RustFS. Re-render kept one notification. Database dropped, container removed.

@@ -81,6 +81,12 @@ services:
       LOG_CHANNEL: stderr
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Report card PDF downloads: presigned GET URLs opened by the admin's browser.
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9100}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-edutracer}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-edutracer}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
     command: >
       sh -c "composer install --no-interaction --no-progress &&
              php artisan migrate --force &&
@@ -142,6 +148,12 @@ services:
     environment:
       <<: *owner-db-env
       PUSH_PROVIDER: ${PUSH_PROVIDER:-log}
+      # The worker uploads report card PDFs itself, so it uses the in-network endpoint.
+      S3_INTERNAL_ENDPOINT: ${S3_INTERNAL_ENDPOINT:-http://s3:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-edutracer}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-edutracer}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
       RUST_LOG: info,worker=debug
     depends_on:
       admin: { condition: service_healthy } # migrations create outbox_jobs

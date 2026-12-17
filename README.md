@@ -154,6 +154,43 @@ Endpoint: `GET /v1/me/class-subjects`, `GET|POST /v1/assignments`,
 `GET /v1/assignments/{id}/submissions`, `GET /v1/submissions/{id}`,
 `PUT /v1/submissions/{id}/grade`. Rincian di `contracts/openapi.json`.
 
-Semua layar mobile (login, pilih sekolah, beranda, jadwal, presensi, tugas)
-diuji pada ponsel kecil 320x568, ponsel berponi 390x844 (tegak dan
-mendatar), tablet 1024x768 dan skala teks 2.0.
+## Nilai dan rapot
+
+Guru membuka **Nilai** dari beranda, memilih mapel & kelas serta semester,
+lalu membuat item nilai (Tugas, Kuis, UTS, UAS) dengan bobot (1–100) dan
+nilai maksimum (1–1000). Item bisa diambil dari tugas mapel yang sama: nilai
+pengumpulan yang sudah dinilai disalin otomatis dan bisa diambil ulang
+(tombol sinkron). Nilai dimasukkan per siswa sekaligus; siswa yang nilainya
+berubah mendapat notifikasi. Wali kelas bisa melihat (tidak mengubah) nilai
+kelasnya.
+
+Siswa melihat **Nilai saya** per semester: rata-rata tiap mapel dan
+rata-rata keseluruhan. Rata-rata mapel = Σ(bobot × nilai/maks) / Σ bobot ×
+100 atas item yang sudah dinilai, dibulatkan 2 desimal; rata-rata
+keseluruhan = rata-rata dari rata-rata mapel.
+
+Rapot dikelola admin sekolah di panel `/admin` (menu **Nilai → Rapot**):
+"Buat draf rapot" per kelas dan semester, isi catatan wali kelas, terbitkan
+(satu per satu atau massal), kembalikan ke draf untuk koreksi, render ulang,
+dan unduh PDF. Worker menghitung isi rapot (nilai per mapel, rata-rata,
+rekap kehadiran) dan membuat PDF A4 ke S3. Draf selalu dihitung ulang;
+rapot terbit dibekukan (dihitung ulang hanya saat diterbitkan). Siswa
+mendapat notifikasi setelah PDF rapot terbit siap, lalu membuka **Rapot**
+di aplikasi dan mengunduh PDF.
+
+Worker butuh akses S3 untuk menulis PDF: `S3_INTERNAL_ENDPOINT` (alamat yang
+dijangkau worker, di compose `http://s3:9000`; jika kosong memakai
+`S3_ENDPOINT`), `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+Panel admin memakai nama yang sama dengan `S3_PUBLIC_ENDPOINT` (alamat yang
+dibuka browser) untuk tautan unduh. Tanpa S3 rapot tetap dibuat, tetapi
+render gagal dengan pesan jelas dan unduhan menjawab `409 pdf-not-ready`.
+
+Endpoint: `GET|POST /v1/grade-items`, `GET|PUT|DELETE /v1/grade-items/{id}`,
+`PUT /v1/grade-items/{id}/grades`, `POST /v1/grade-items/{id}/sync`,
+`GET /v1/me/grades`, `GET /v1/report-cards`, `GET /v1/report-cards/{id}`,
+`GET /v1/report-cards/{id}/download`. Akses orang tua menyusul di M6.
+
+Semua layar mobile (login, pilih sekolah, beranda, jadwal, presensi, tugas,
+nilai, rapot) diuji pada ponsel kecil 320x568, ponsel berponi 390x844 (tegak
+dan mendatar), tablet 1024x768 dan skala teks 2.0; layar nilai dan rapot
+memakai dua kolom mulai lebar 700 px.

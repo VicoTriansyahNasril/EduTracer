@@ -25,7 +25,11 @@ pluggable sender — FCM not wired yet; plan
 (assignments with due date and attachments, student submissions, grading,
 S3 presigned uploads/downloads, read-only Filament views, safe-area and
 responsive audit of the M1/M2 mobile screens; plan
-`docs/superpowers/plans/2026-12-17-m4-assignments.md`).
+`docs/superpowers/plans/2026-12-17-m4-assignments.md`). **M5 Nilai & rapot
+done** (grade items with weights, bulk score entry, import from assignments,
+student averages, report card drafts/publish in Filament, PDF rendered by the
+worker to S3, mobile Nilai / Nilai saya / Rapot; plan
+`docs/superpowers/plans/2026-12-17-m5-grades-report-cards.md`).
 
 ## Architecture
 - `apps/mobile` — Flutter 3.47, flutter_bloc + go_router + dio. Feature-first:
@@ -178,7 +182,7 @@ just lint | fmt | gen-api
   `PushSender` in the worker (`PUSH_PROVIDER=fcm` currently fails fast), plus
   `firebase_messaging` + `google-services.json` / `GoogleService-Info.plist`
   and APNs key in the app, replacing `NoopPushTokenSource`.
-- Mobile: all screens (M1–M4) use `ResponsiveBody`
+- Mobile: all screens (M1–M5) use `ResponsiveBody`
   (`lib/core/ui/responsive.dart`) and are tested on small phone, notched
   phone (portrait and landscape), tablet and 2.0 text scale with
   `test/support/layout.dart` (`expectAboveHomeIndicator`, `withKeyboard`);
@@ -219,6 +223,43 @@ just lint | fmt | gen-api
   file names and sizes only (no S3 client in PHP; `object_key` hidden).
 - Orphaned S3 objects (deleted rows, never-attached uploads) are left for an
   M7 cleanup job.
+
+### Grades and report cards (M5)
+- Tables `grade_items` (per class subject and term; `kind`
+  assignment/quiz/midterm/final, `weight` 1–100, `max_score` 1–1000,
+  optional unique `assignment_id` with `ON DELETE SET NULL (assignment_id)`),
+  `grades` (one per item and student, whole-number score), `report_cards`
+  (one per student and term; `status` draft/published tied to
+  `published_at` by CHECK; `data` jsonb snapshot; `version`, `pdf_key`,
+  `render_error`, `notified_at`). `app_api` can write grade tables but only
+  SELECT report cards.
+- Formula in `domain::grading` (shared by API and worker): subject average =
+  Σ(weight·score/max)/Σweight·100 over scored items, 2 decimals; overall =
+  mean of subject averages. Snapshot type `domain::report_card::Snapshot`.
+- API `routes/grades.rs`: manage = school admin or subject teacher; read =
+  managers + homeroom teacher; `400 term-mismatch` / `inactive-academic-year`
+  / `score-out-of-range` / `not-enrolled`, `409 assignment-already-linked` /
+  `not-linked` / `score-above-max`. Changed scores notify (`grade.recorded`).
+  `grades_of(tx, student, term)` is reusable for parents (M6).
+  `routes/report_cards.rs`: students read their published cards
+  (`readable_students` — extend with guardians in M6); download → presigned
+  GET (`409 pdf-not-ready`).
+- Laravel `App\ReportCards\ReportCardService` writes `report_card.render`
+  outbox jobs (`{report_card_id, refresh}`) when creating drafts, publishing,
+  reverting or re-rendering. `App\Storage\S3Presigner` is a PHP SigV4 GET
+  presigner sharing a test vector with `objstore`.
+- Worker `report_card.rs`: loads the card (owner role, uses the card's own
+  `school_id`), recomputes the snapshot for drafts/refresh, renders with the
+  minimal `pdf.rs` writer (Helvetica, WinAnsi), uploads to
+  `{school}/report_card/{card}/v{n}.pdf` through `storage::S3Writer`
+  (`S3_INTERNAL_ENDPOINT` or `S3_ENDPOINT`), then bumps `version` with an
+  optimistic check. Published cards notify the student once
+  (`report_card.published`, guarded by `notified_at`). Old PDF versions stay
+  in S3 until the M7 cleanup job.
+- `services/objstore`: shared SigV4 presigner (API re-exports it as
+  `api::storage`).
+- Mobile `lib/features/grades`: Nilai (teacher), Nilai saya, Rapot; wide
+  layouts use `AdaptiveGrid` (two columns from 700 px).
 
 ## Risky / sensitive areas
 - **Tenancy**: every school-owned table has `school_id`. From M1 the API sets
