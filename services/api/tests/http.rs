@@ -1,11 +1,8 @@
-use std::time::Duration;
-
 use api::config::Config;
 use api::state::AppState;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
-use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
 const TEST_PRIVATE_KEY: &str = include_str!("fixtures/jwt-test-private.pem");
@@ -19,12 +16,7 @@ fn offline_app() -> axum::Router {
         TEST_PRIVATE_KEY.into(),
         TEST_PUBLIC_KEY.into(),
     );
-    let db = PgPoolOptions::new()
-        .acquire_timeout(Duration::from_millis(300))
-        .connect_lazy(&config.database_url)
-        .unwrap();
-    let redis = redis::Client::open(config.redis_url.as_str()).unwrap();
-    api::app(AppState { db, redis }, &config)
+    api::app(AppState::from_config(config).unwrap())
 }
 
 async fn get(
@@ -89,11 +81,7 @@ async fn ready_is_ok_with_real_dependencies() {
         TEST_PRIVATE_KEY.into(),
         TEST_PUBLIC_KEY.into(),
     );
-    let db = PgPoolOptions::new()
-        .connect_lazy(&config.database_url)
-        .unwrap();
-    let redis = redis::Client::open(config.redis_url.as_str()).unwrap();
-    let app = api::app(AppState { db, redis }, &config);
+    let app = api::app(AppState::from_config(config).unwrap());
 
     let (status, _, body) = get(app, "/ready").await;
     assert_eq!(status, StatusCode::OK, "{body}");

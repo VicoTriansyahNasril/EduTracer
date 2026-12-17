@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod config;
+pub mod db;
 pub mod error;
 pub mod openapi;
 pub mod routes;
@@ -16,13 +17,13 @@ use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetReques
 use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 
-use crate::config::Config;
 use crate::state::AppState;
 
 const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 
 /// Builds the full router with middleware. Used by `main` and by tests.
-pub fn app(state: AppState, config: &Config) -> Router {
+pub fn app(state: AppState) -> Router {
+    let request_timeout = state.config.request_timeout;
     Router::new()
         .route("/health", get(routes::health::health))
         .route("/ready", get(routes::health::ready))
@@ -33,7 +34,7 @@ pub fn app(state: AppState, config: &Config) -> Router {
         .layer(CompressionLayer::new())
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
-            config.request_timeout,
+            request_timeout,
         ))
         .layer(CatchPanicLayer::new())
         .layer(PropagateRequestIdLayer::new(REQUEST_ID))

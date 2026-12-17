@@ -1,9 +1,8 @@
-use std::time::Duration;
+use std::net::SocketAddr;
 
 use anyhow::{Context, Result};
 use api::config::Config;
 use api::state::AppState;
-use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -21,31 +20,23 @@ async fn main() -> Result<()> {
         .init();
 
     let config = Config::from_env()?;
+    let addr = config.addr;
+    let state = AppState::from_config(config)?;
+    let db = state.db.clone();
 
-    // Lazy pool: the process starts even if Postgres is still booting;
-    // /ready reports the real state.
-    let db = PgPoolOptions::new()
-        .max_connections(config.db_max_connections)
-        .acquire_timeout(Duration::from_secs(5))
-        .connect_lazy(&config.database_url)
-        .context("invalid DATABASE_URL")?;
-    let redis = redis::Client::open(config.redis_url.as_str()).context("invalid REDIS_URL")?;
-
-    let app = api::app(
-        AppState {
-            db: db.clone(),
-            redis,
-        },
-        &config,
-    );
-    let listener = tokio::net::TcpListener::bind(config.addr)
+    let app = api::app(state);
+    let listener = tokio::net::TcpListener::bind(addr)
         .await
-        .with_context(|| format!("cannot bind {}", config.addr))?;
-    tracing::info!(addr = %config.addr, "edutracer api listening");
+        .with_context(|| format!("cannot bind {addr}"))?;
+    tracing::info!(%addr, "edutracer api listening");
 
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    // ConnectInfo provides the peer address used for rate limiting.
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
 
     db.close().await;
     tracing::info!("edutracer api stopped");
