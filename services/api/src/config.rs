@@ -3,6 +3,8 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 
+use crate::storage::S3Config;
+
 /// Runtime configuration, read from environment variables only.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -23,6 +25,12 @@ pub struct Config {
     pub login_window: Duration,
     /// QR scans later than the slot start (or the opening time) plus this are `late`.
     pub attendance_late_minutes: i32,
+    /// S3-compatible object storage; `None` (no `S3_ENDPOINT`) disables uploads.
+    pub storage: Option<S3Config>,
+    /// Largest accepted attachment in bytes.
+    pub upload_max_bytes: u64,
+    /// Validity of presigned upload/download URLs.
+    pub upload_url_ttl: Duration,
 }
 
 impl Config {
@@ -43,6 +51,9 @@ impl Config {
             login_max_failures: num("LOGIN_MAX_FAILURES", 5)?,
             login_window: Duration::from_secs(num("LOGIN_WINDOW_SECS", 900)?),
             attendance_late_minutes: num("ATTENDANCE_LATE_MINUTES", 15)?,
+            storage: storage_from_env()?,
+            upload_max_bytes: num("UPLOAD_MAX_BYTES", DEFAULT_UPLOAD_MAX_BYTES)?,
+            upload_url_ttl: Duration::from_secs(num("UPLOAD_URL_TTL_SECS", 900)?),
         })
     }
 
@@ -67,8 +78,32 @@ impl Config {
             login_max_failures: 5,
             login_window: Duration::from_secs(900),
             attendance_late_minutes: 15,
+            storage: None,
+            upload_max_bytes: DEFAULT_UPLOAD_MAX_BYTES,
+            upload_url_ttl: Duration::from_secs(900),
         }
     }
+}
+
+/// 20 MiB.
+pub const DEFAULT_UPLOAD_MAX_BYTES: u64 = 20 * 1024 * 1024;
+
+/// `S3_ENDPOINT` switches storage on; the bucket, region and keys are then
+/// required (region defaults to `us-east-1`, bucket to `edutracer`).
+fn storage_from_env() -> Result<Option<S3Config>> {
+    let Some(endpoint) = std::env::var("S3_ENDPOINT")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+    else {
+        return Ok(None);
+    };
+    Ok(Some(S3Config {
+        endpoint,
+        region: env_or("S3_REGION", "us-east-1"),
+        bucket: env_or("S3_BUCKET", "edutracer"),
+        access_key: required("S3_ACCESS_KEY")?,
+        secret_key: required("S3_SECRET_KEY")?,
+    }))
 }
 
 fn env_or(key: &str, default: &str) -> String {

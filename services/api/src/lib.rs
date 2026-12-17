@@ -1,5 +1,6 @@
 //! EduTracer mobile API.
 
+pub mod assignments;
 pub mod attendance;
 pub mod auth;
 pub mod config;
@@ -11,6 +12,7 @@ pub mod rate_limit;
 pub mod realtime;
 pub mod routes;
 pub mod state;
+pub mod storage;
 
 use axum::Router;
 use axum::http::{HeaderName, StatusCode};

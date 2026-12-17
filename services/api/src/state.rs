@@ -5,6 +5,7 @@ use sqlx::PgPool;
 use crate::auth::jwt::JwtKeys;
 use crate::config::Config;
 use crate::realtime::Realtime;
+use crate::storage::{DisabledStore, ObjectStore, S3Presigner};
 
 /// Shared application state, cheap to clone.
 #[derive(Clone)]
@@ -15,6 +16,8 @@ pub struct AppState {
     pub realtime: Realtime,
     pub jwt: Arc<JwtKeys>,
     pub config: Arc<Config>,
+    /// Presigns attachment uploads/downloads ([`DisabledStore`] without S3).
+    pub storage: Arc<dyn ObjectStore>,
 }
 
 impl AppState {
@@ -29,7 +32,12 @@ impl AppState {
             .context("invalid DATABASE_URL")?;
         let redis = redis::Client::open(config.redis_url.as_str()).context("invalid REDIS_URL")?;
         let jwt = JwtKeys::from_pem(&config.jwt_private_key_pem, &config.jwt_public_key_pem)?;
+        let storage: Arc<dyn ObjectStore> = match &config.storage {
+            Some(s3) => Arc::new(S3Presigner::new(s3.clone()).context("invalid S3 settings")?),
+            None => Arc::new(DisabledStore),
+        };
         Ok(Self {
+            storage,
             db,
             realtime: Realtime::new(redis.clone()),
             redis,

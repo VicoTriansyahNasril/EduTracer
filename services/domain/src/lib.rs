@@ -200,6 +200,23 @@ db_enum!(
     }
 );
 
+db_enum!(
+    /// `submissions.status`: Dikumpulkan, Dinilai.
+    SubmissionStatus {
+        Submitted => "submitted",
+        Graded => "graded",
+    }
+);
+
+db_enum!(
+    /// `attachments.purpose`: a teacher's assignment file or a student's
+    /// submission file.
+    AttachmentPurpose {
+        Assignment => "assignment",
+        Submission => "submission",
+    }
+);
+
 /// One push message for one user.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PushItem {
@@ -256,6 +273,12 @@ mod tests {
             assert_eq!(s.as_str().parse::<RecordSource>(), Ok(*s));
         }
         assert!("hadir".parse::<AttendanceStatus>().is_err());
+        for s in SubmissionStatus::ALL {
+            assert_eq!(s.as_str().parse::<SubmissionStatus>(), Ok(*s));
+        }
+        for p in AttachmentPurpose::ALL {
+            assert_eq!(p.as_str().parse::<AttachmentPurpose>(), Ok(*p));
+        }
         assert_eq!(AttendanceStatus::Excused.label_id(), "Izin");
     }
 

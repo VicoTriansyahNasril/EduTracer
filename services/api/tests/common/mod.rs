@@ -61,6 +61,22 @@ impl TestEnv {
         Some(Self { owner, state, app })
     }
 
+    /// Like [`TestEnv::new`] with presigning against a fake S3 endpoint
+    /// (placeholder credentials; nothing is contacted).
+    pub async fn with_storage() -> Option<Self> {
+        Self::with_config(|c| {
+            c.storage = Some(api::storage::S3Config {
+                endpoint: "http://s3.test:9000".into(),
+                region: "us-east-1".into(),
+                bucket: "edutracer-test".into(),
+                access_key: "change-me".into(),
+                secret_key: "change-me-too".into(),
+            });
+            c.upload_max_bytes = 5 * 1024 * 1024;
+        })
+        .await
+    }
+
     pub async fn seed_school(&self, name: &str) -> Uuid {
         sqlx::query_scalar("INSERT INTO schools (name, slug) VALUES ($1, $2) RETURNING id")
             .bind(name)

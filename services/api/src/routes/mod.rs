@@ -5,5 +5,6 @@ pub mod health;
 pub mod me;
 pub mod notifications;
 pub mod school;
+pub mod uploads;
 pub mod v1;
 pub mod ws;

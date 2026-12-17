@@ -21,6 +21,7 @@ pub fn router() -> Router<AppState> {
         .merge(super::academic::router())
         .merge(super::attendance::router())
         .merge(super::notifications::router())
+        .merge(super::uploads::router())
         .route("/ws", get(super::ws::ws))
 }
 

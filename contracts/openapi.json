@@ -129,6 +129,74 @@
         ]
       }
     },
+    "/v1/attachments/{id}/download": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "A presigned download URL for an attachment the caller may see: their own\nupload, a file of an assignment they can see, or a submission file they\nown or may review.",
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Attachment id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Presigned GET request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignedRequest"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Attachment not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "storage-not-configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/attendance/me/recap": {
       "get": {
         "tags": [
@@ -1722,6 +1790,72 @@
         ]
       }
     },
+    "/v1/uploads": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Validates a file and returns a presigned upload URL for it.",
+        "operationId": "create_upload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Attachment recorded; upload the bytes with `upload`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadTicket"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "unsupported-file-type | file-too-large | invalid-filename | bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "storage-not-configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/ws": {
       "get": {
         "tags": [
@@ -1811,6 +1945,49 @@
             "type": "string"
           }
         }
+      },
+      "Attachment": {
+        "type": "object",
+        "description": "A stored file (metadata only).",
+        "required": [
+          "id",
+          "purpose",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "created_at"
+        ],
+        "properties": {
+          "content_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/AttachmentPurpose"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AttachmentPurpose": {
+        "type": "string",
+        "description": "`attachments.purpose`: a teacher's assignment file or a student's\nsubmission file.",
+        "enum": [
+          "assignment",
+          "submission"
+        ]
       },
       "AttendanceMethod": {
         "type": "string",
@@ -2342,6 +2519,39 @@
             "format": "uuid"
           },
           "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PresignedRequest": {
+        "type": "object",
+        "description": "An HTTP request the client sends straight to the object store.",
+        "required": [
+          "method",
+          "url",
+          "headers",
+          "expires_at"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "headers": {
+            "type": "object",
+            "description": "Headers the request must carry with exactly these values (they are\nsigned). Never send the API's `Authorization` header to the store.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "method": {
+            "type": "string",
+            "description": "`PUT` (upload) or `GET` (download)."
+          },
+          "url": {
             "type": "string"
           }
         }
@@ -2998,6 +3208,51 @@
           }
         }
       },
+      "UploadRequest": {
+        "type": "object",
+        "required": [
+          "purpose",
+          "filename",
+          "content_type",
+          "size_bytes"
+        ],
+        "properties": {
+          "content_type": {
+            "type": "string",
+            "description": "One of the allowed types (PDF, JPEG, PNG, WebP, HEIC, DOCX, XLSX,\nPPTX, plain text, ZIP)."
+          },
+          "filename": {
+            "type": "string",
+            "description": "Display name; path components are dropped."
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/AttachmentPurpose",
+            "description": "`assignment` (teachers, school admins) or `submission` (students)."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exact size of the upload in bytes (1 – `UPLOAD_MAX_BYTES`)."
+          }
+        }
+      },
+      "UploadTicket": {
+        "type": "object",
+        "required": [
+          "attachment",
+          "upload"
+        ],
+        "properties": {
+          "attachment": {
+            "$ref": "#/components/schemas/Attachment",
+            "description": "Not attached yet; reference its id when creating an assignment or\nsubmitting."
+          },
+          "upload": {
+            "$ref": "#/components/schemas/PresignedRequest",
+            "description": "Send the file bytes with this request (method, URL and headers as\ngiven) before it expires."
+          }
+        }
+      },
       "WeeklySchedule": {
         "type": "object",
         "required": [
@@ -3061,6 +3316,10 @@
     {
       "name": "realtime",
       "description": "WebSocket event stream"
+    },
+    {
+      "name": "files",
+      "description": "Attachment uploads and downloads via presigned object-storage URLs"
     }
   ]
 }

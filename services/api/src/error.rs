@@ -37,6 +37,9 @@ pub enum ApiError {
     /// `409` with a slug (e.g. `session-closed`).
     #[error("conflict: {0}")]
     Conflict(&'static str),
+    /// `503` with a slug (e.g. `storage-not-configured`).
+    #[error("unavailable: {0}")]
+    Unavailable(&'static str),
     #[error("too many requests")]
     TooManyRequests { retry_after: u64 },
     #[error("internal error")]
@@ -71,6 +74,16 @@ impl From<axum::extract::rejection::QueryRejection> for ApiError {
 #[from_request(via(axum::extract::Query), rejection(ApiError))]
 pub struct ApiQuery<T>(pub T);
 
+impl From<crate::storage::StorageError> for ApiError {
+    fn from(err: crate::storage::StorageError) -> Self {
+        match err {
+            crate::storage::StorageError::NotConfigured => {
+                ApiError::Unavailable("storage-not-configured")
+            }
+        }
+    }
+}
+
 impl From<redis::RedisError> for ApiError {
     fn from(err: redis::RedisError) -> Self {
         ApiError::Internal(err.into())
@@ -86,6 +99,7 @@ impl ApiError {
             ApiError::NotFound => StatusCode::NOT_FOUND,
             ApiError::Rejected(_) => StatusCode::BAD_REQUEST,
             ApiError::Conflict(_) => StatusCode::CONFLICT,
+            ApiError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             ApiError::TooManyRequests { .. } => StatusCode::TOO_MANY_REQUESTS,
             ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -97,7 +111,8 @@ impl ApiError {
             ApiError::Unauthorized(s)
             | ApiError::Forbidden(s)
             | ApiError::Rejected(s)
-            | ApiError::Conflict(s) => Some(s),
+            | ApiError::Conflict(s)
+            | ApiError::Unavailable(s) => Some(s),
             ApiError::TooManyRequests { .. } => Some("too-many-requests"),
             ApiError::NotFound | ApiError::Internal(_) => None,
         }
