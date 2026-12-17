@@ -228,7 +228,7 @@ async fn steps(db: &PgPool, objects: &dyn ObjectWriter, s: &Settings) -> Result<
     let (objects_deleted, objects_failed) = drain_deletions(db, objects, s.batch).await?;
     let (jobs_purged, tokens_purged, notifications_purged) =
         purge(db, &s.retention, s.batch).await?;
-    let reminders_sent = 0;
+    let reminders_sent = crate::reminders::send_due(db, s.reminder_lead, s.batch).await?;
     Ok(Report {
         objects_deleted,
         objects_failed,

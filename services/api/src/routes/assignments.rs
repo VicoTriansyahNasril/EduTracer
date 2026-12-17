@@ -854,7 +854,8 @@ pub async fn update_assignment(
     }
     sqlx::query(
         "UPDATE assignments SET title = $2, description = $3, due_at = $4, max_score = $5,
-                allow_late = $6, updated_at = now()
+                allow_late = $6, updated_at = now(),
+                reminded_at = CASE WHEN due_at = $4 THEN reminded_at END
          WHERE id = $1",
     )
     .bind(a.id)

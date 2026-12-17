@@ -71,8 +71,8 @@ Real FCM sender and Firebase app config; production S3 and bucket lifecycle poli
 
 **Files:** `services/worker/src/reminders.rs`, `services/api/src/routes/assignments.rs` (reset `reminded_at`), `services/api/src/realtime.rs` (kind), tests.
 
-- [ ] **Step 1: Failing tests**: due within lead → students without submission + active guardians notified once with one push job; submitted students, revoked guardians, past or far assignments skipped; rerun sends nothing; moving `due_at` via API resets and reminds again.
-- [ ] **Step 2–4:** implement → run → commit `feat(worker): remind students and parents before assignments are due`.
+- [x] **Step 1: Failing tests**: due within lead → students without submission + active guardians notified once with one push job; submitted students, revoked guardians, past or far assignments skipped; rerun sends nothing; moving `due_at` via API resets and reminds again.
+- [x] **Step 2–4:** implement → run → commit `feat(worker): remind students and parents before assignments are due`.
 
 ### Task 4: API — cached schedules
 

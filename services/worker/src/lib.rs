@@ -8,5 +8,6 @@ pub mod maintenance;
 pub mod outbox;
 pub mod pdf;
 pub mod push;
+pub mod reminders;
 pub mod report_card;
 pub mod storage;

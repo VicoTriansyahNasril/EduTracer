@@ -831,3 +831,53 @@ async fn update_replaces_attachments_and_delete_needs_no_submissions() {
     );
     let _ = fx.tono;
 }
+
+#[tokio::test]
+async fn moving_the_due_date_clears_the_reminder() {
+    let Some(env) = TestEnv::new().await else {
+        return;
+    };
+    let fx = fixture(&env).await;
+    let id: Uuid = create_ok(&env, &fx).await.parse().unwrap();
+    let path = format!("/v1/assignments/{id}");
+    let reminded = |env: &TestEnv| {
+        let owner = env.owner.clone();
+        async move {
+            sqlx::query_scalar::<_, bool>(
+                "SELECT reminded_at IS NOT NULL FROM assignments WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_one(&owner)
+            .await
+            .unwrap()
+        }
+    };
+    let mark = "UPDATE assignments SET reminded_at = now() WHERE id = $1 RETURNING 1::bigint";
+    count(&env, mark, id).await;
+    let (_, _, body) = env.request(Method::GET, &path, Some(&fx.rina), None).await;
+    let due = body["assignment"]["due_at"].as_str().unwrap().to_owned();
+
+    // Same due date (title edit): the reminder stays sent.
+    let (status, _, body) = env
+        .request(
+            Method::PUT,
+            &path,
+            Some(&fx.rina),
+            Some(json!({"title": "Judul baru", "due_at": due})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(reminded(&env).await);
+
+    // A new due date: the worker reminds again.
+    let (status, _, body) = env
+        .request(
+            Method::PUT,
+            &path,
+            Some(&fx.rina),
+            Some(json!({"title": "Judul baru", "due_at": due_in(3)})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(!reminded(&env).await);
+}

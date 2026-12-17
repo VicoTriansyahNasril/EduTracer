@@ -35,7 +35,8 @@ return new class extends Migration
             $table->string('reason', 32);
             $table->integer('attempts')->default(0);
             $table->text('last_error')->nullable();
-            $table->timestampTz('run_after')->useCurrent();
+            // Microseconds: a rounded-up default would hide a fresh row from `run_after <= now()`.
+            $table->timestampTz('run_after', 6)->useCurrent();
             $table->timestampTz('created_at')->useCurrent();
 
             $table->index('run_after');
