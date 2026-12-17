@@ -10,8 +10,12 @@ use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use domain::{PushItem, PushNotify, job_kind};
+use serde_json::json;
+
 use crate::db::Tx;
 use crate::error::ApiError;
+use crate::realtime::{Event, kind};
 
 /// One entry of a user's notification history.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
@@ -87,4 +91,53 @@ pub async fn insert(
     .execute(&mut **tx)
     .await?;
     Ok(created)
+}
+
+/// Inserts the notifications and one `push.notify` outbox job (same
+/// transaction); returns the realtime events to publish after commit.
+pub async fn queue(
+    tx: &mut Tx,
+    school_id: Uuid,
+    items: Vec<NewNotification>,
+) -> Result<Vec<Event>, ApiError> {
+    let created = insert(tx, items).await?;
+    if created.is_empty() {
+        return Ok(vec![]);
+    }
+    let payload = PushNotify {
+        items: created
+            .iter()
+            .map(|(user_id, n)| {
+                let mut data = n.data.as_object().cloned().unwrap_or_default();
+                data.insert("kind".into(), json!(n.kind));
+                data.insert("notification_id".into(), json!(n.id));
+                data.insert("school_id".into(), json!(school_id));
+                PushItem {
+                    user_id: *user_id,
+                    title: n.title.clone(),
+                    body: n.body.clone(),
+                    data,
+                }
+            })
+            .collect(),
+    };
+    sqlx::query(
+        "INSERT INTO outbox_jobs (school_id, kind, payload, created_at, updated_at)
+         VALUES (app_current_school(), $1, $2, now(), now())",
+    )
+    .bind(job_kind::PUSH_NOTIFY)
+    .bind(serde_json::to_value(&payload).map_err(|e| ApiError::Internal(e.into()))?)
+    .execute(&mut **tx)
+    .await?;
+    created
+        .into_iter()
+        .map(|(user_id, n)| {
+            Ok(Event {
+                kind: kind::NOTIFICATION_CREATED,
+                school_id,
+                user_id,
+                data: serde_json::to_value(&n).map_err(|e| ApiError::Internal(e.into()))?,
+            })
+        })
+        .collect()
 }

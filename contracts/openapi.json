@@ -1919,6 +1919,492 @@
         ]
       }
     },
+    "/v1/grade-items": {
+      "get": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "Grade items of a class subject, newest first (staff of the class subject).",
+        "operationId": "list_items",
+        "parameters": [
+          {
+            "name": "class_subject_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "Only items of this term.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Grade items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GradeItem"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Class subject not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "Creates a grade item; with `assignment_id` its graded scores are imported.",
+        "operationId": "create_item",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGradeItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Grade item created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeItemDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "term-mismatch | inactive-academic-year | invalid-assignment | bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Class subject not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "assignment-already-linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/grade-items/{id}": {
+      "get": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "One grade item with every student's score (staff of the class subject).",
+        "operationId": "item_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Grade item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Grade item with roster",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeItemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "Edits a grade item (managers).",
+        "operationId": "update_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Grade item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGradeItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeItemDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "score-above-max",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "Deletes a grade item with its scores (managers).",
+        "operationId": "delete_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Grade item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "403": {
+            "description": "insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/grade-items/{id}/grades": {
+      "put": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "Enters, changes or clears scores (managers). All-or-nothing; students\nwhose score changed to a value are notified.",
+        "operationId": "save_grades",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Grade item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGradesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeItemDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "not-enrolled | score-out-of-range | bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/grade-items/{id}/sync": {
+      "post": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "Re-imports the scores of the linked assignment (managers).",
+        "operationId": "sync_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Grade item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeItemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not-linked | score-above-max",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "tags": [
@@ -1977,6 +2463,67 @@
           },
           "403": {
             "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/me/grades": {
+      "get": {
+        "tags": [
+          "grades"
+        ],
+        "summary": "The caller's scores in one term of the active year, per subject of their\nclass, with weighted averages (students).",
+        "operationId": "my_grades",
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "description": "Defaults to the current term of the active academic year.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scores per subject",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyGrades"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Term not found in the active academic year",
             "content": {
               "application/json": {
                 "schema": {
@@ -3102,6 +3649,57 @@
           }
         }
       },
+      "CreateGradeItemRequest": {
+        "type": "object",
+        "required": [
+          "class_subject_id",
+          "term_id",
+          "kind",
+          "title"
+        ],
+        "properties": {
+          "assignment_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Graded assignment of the same class subject to import scores from."
+          },
+          "class_subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GradeKind"
+          },
+          "max_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1–1000, default 100; copied from the assignment when linked."
+          },
+          "term_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A term of the class's (active) academic year."
+          },
+          "title": {
+            "type": "string",
+            "description": "1–200 characters."
+          },
+          "weight": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1–100, default 1."
+          }
+        }
+      },
       "DevicePlatform": {
         "type": "string",
         "description": "`device_tokens.platform`.",
@@ -3126,6 +3724,139 @@
             "description": "FCM registration token (1–4096 characters)."
           }
         }
+      },
+      "GradeEntry": {
+        "type": "object",
+        "description": "A student of the class with their score (`null` while not scored).",
+        "required": [
+          "student"
+        ],
+        "properties": {
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "student": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        }
+      },
+      "GradeItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "class_subject_id",
+          "term_id",
+          "kind",
+          "title",
+          "weight",
+          "max_score",
+          "class",
+          "subject",
+          "graded_count",
+          "student_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "assignment_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Assignment whose graded submissions are imported (`sync`)."
+          },
+          "class": {
+            "$ref": "#/components/schemas/ClassRef"
+          },
+          "class_subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "graded_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Students with a score."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GradeKind"
+          },
+          "max_score": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Scores are whole numbers from 0 to this value."
+          },
+          "student_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Students enrolled in the class."
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          },
+          "term_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "weight": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Relative weight in the subject average (1–100)."
+          }
+        }
+      },
+      "GradeItemDetail": {
+        "type": "object",
+        "required": [
+          "item",
+          "can_manage",
+          "roster"
+        ],
+        "properties": {
+          "can_manage": {
+            "type": "boolean",
+            "description": "Whether the caller may edit the item and enter scores."
+          },
+          "item": {
+            "$ref": "#/components/schemas/GradeItem"
+          },
+          "roster": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GradeEntry"
+            },
+            "description": "Every enrolled student, by name."
+          }
+        }
+      },
+      "GradeKind": {
+        "type": "string",
+        "description": "`grade_items.kind`: Tugas, Kuis, UTS, UAS.",
+        "enum": [
+          "assignment",
+          "quiz",
+          "midterm",
+          "final"
+        ]
       },
       "GradeRequest": {
         "type": "object",
@@ -3295,6 +4026,96 @@
           },
           "school_name": {
             "type": "string"
+          }
+        }
+      },
+      "MyGradeItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "weight",
+          "max_score"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GradeKind"
+          },
+          "max_score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "`null` while not scored."
+          },
+          "title": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MyGrades": {
+        "type": "object",
+        "required": [
+          "terms",
+          "subjects"
+        ],
+        "properties": {
+          "average": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Mean of the subject averages."
+          },
+          "class": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClassRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubjectGrades"
+            },
+            "description": "Every subject of the student's class."
+          },
+          "term": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Term",
+                "description": "The term shown; `null` without an active year or terms."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Term"
+            },
+            "description": "Terms of the active academic year."
           }
         }
       },
@@ -3689,6 +4510,21 @@
           }
         }
       },
+      "SaveGradesRequest": {
+        "type": "object",
+        "required": [
+          "grades"
+        ],
+        "properties": {
+          "grades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreInput"
+            },
+            "description": "Students not listed keep their score."
+          }
+        }
+      },
       "SaveRecordsRequest": {
         "type": "object",
         "required": [
@@ -3834,6 +4670,26 @@
           "student",
           "parent"
         ]
+      },
+      "ScoreInput": {
+        "type": "object",
+        "required": [
+          "student_id"
+        ],
+        "properties": {
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "`null` clears the score."
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "Session": {
         "type": "object",
@@ -4022,6 +4878,47 @@
           },
           "student": {
             "$ref": "#/components/schemas/PersonRef"
+          }
+        }
+      },
+      "SubjectGrades": {
+        "type": "object",
+        "required": [
+          "class_subject_id",
+          "subject",
+          "items"
+        ],
+        "properties": {
+          "average": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Weighted average (0–100, 2 decimals) of the scored items."
+          },
+          "class_subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyGradeItem"
+            }
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          },
+          "teacher": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -4404,6 +5301,35 @@
           }
         }
       },
+      "UpdateGradeItemRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "title"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/GradeKind"
+          },
+          "max_score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "weight": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "UploadRequest": {
         "type": "object",
         "required": [
@@ -4516,6 +5442,10 @@
     {
       "name": "assignments",
       "description": "Assignments, submissions and grading"
+    },
+    {
+      "name": "grades",
+      "description": "Grade items, score entry and students' grades"
     },
     {
       "name": "files",

@@ -2,6 +2,7 @@ pub mod academic;
 pub mod assignments;
 pub mod attendance;
 pub mod auth;
+pub mod grades;
 pub mod health;
 pub mod me;
 pub mod notifications;

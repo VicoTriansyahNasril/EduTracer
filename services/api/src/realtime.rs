@@ -41,6 +41,11 @@ pub mod kind {
     pub const ASSIGNMENT_CREATED: &str = "assignment.created";
     /// The student's submission was graded (notification kind).
     pub const ASSIGNMENT_GRADED: &str = "assignment.graded";
+    /// A score was entered or changed for the student (notification kind).
+    pub const GRADE_RECORDED: &str = "grade.recorded";
+    /// The student's report card was published (notification kind, written
+    /// by the worker).
+    pub const REPORT_CARD_PUBLISHED: &str = "report_card.published";
 }
 
 type Senders = Mutex<HashMap<Uuid, broadcast::Sender<Arc<str>>>>;

@@ -5,7 +5,8 @@ use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
 use crate::notifications::Notification;
 use crate::routes::{
-    academic, assignments, attendance, auth, health, me, notifications, school, uploads, v1, ws,
+    academic, assignments, attendance, auth, grades, health, me, notifications, school, uploads,
+    v1, ws,
 };
 use crate::storage::PresignedRequest;
 
@@ -28,6 +29,8 @@ use crate::storage::PresignedRequest;
         assignments::assignment_detail, assignments::update_assignment, assignments::delete_assignment,
         assignments::submit, assignments::submissions_roster, assignments::submission_detail,
         assignments::grade,
+        grades::list_items, grades::create_item, grades::item_detail, grades::update_item,
+        grades::delete_item, grades::save_grades, grades::sync_item, grades::my_grades,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
@@ -53,6 +56,9 @@ use crate::storage::PresignedRequest;
         assignments::AssignmentDetail, assignments::Submission, assignments::SubmissionRosterEntry,
         assignments::CreateAssignmentRequest, assignments::UpdateAssignmentRequest,
         assignments::SubmitRequest, assignments::GradeRequest,
+        domain::GradeKind, grades::GradeItem, grades::GradeEntry, grades::GradeItemDetail,
+        grades::CreateGradeItemRequest, grades::UpdateGradeItemRequest, grades::ScoreInput,
+        grades::SaveGradesRequest, grades::MyGradeItem, grades::SubjectGrades, grades::MyGrades,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -64,6 +70,7 @@ use crate::storage::PresignedRequest;
         (name = "notifications", description = "Notification history and push devices"),
         (name = "realtime", description = "WebSocket event stream"),
         (name = "assignments", description = "Assignments, submissions and grading"),
+        (name = "grades", description = "Grade items, score entry and students' grades"),
         (name = "files", description = "Attachment uploads and downloads via presigned object-storage URLs"),
     )
 )]

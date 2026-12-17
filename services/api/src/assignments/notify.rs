@@ -5,7 +5,6 @@
 //! Recipients in M4: students (parents join in M6 through guardianships).
 
 use chrono::{NaiveDateTime, Timelike};
-use domain::{PushItem, PushNotify, job_kind};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -58,7 +57,7 @@ pub async fn assignment_created(tx: &mut Tx, a: &AssignmentRow) -> Result<Vec<Ev
             data: data.clone(),
         })
         .collect();
-    queue(tx, a.school_id, items).await
+    notifications::queue(tx, a.school_id, items).await
 }
 
 /// Tells the student their submission was graded.
@@ -81,55 +80,7 @@ pub async fn assignment_graded(
         body: format!("{} · Nilai {score}/{}", a.title, a.max_score),
         data,
     };
-    queue(tx, a.school_id, vec![item]).await
-}
-
-/// Inserts the notifications and one push job; returns realtime events.
-async fn queue(
-    tx: &mut Tx,
-    school_id: Uuid,
-    items: Vec<NewNotification>,
-) -> Result<Vec<Event>, ApiError> {
-    let created = notifications::insert(tx, items).await?;
-    if created.is_empty() {
-        return Ok(vec![]);
-    }
-    let payload = PushNotify {
-        items: created
-            .iter()
-            .map(|(user_id, n)| {
-                let mut data = n.data.as_object().cloned().unwrap_or_default();
-                data.insert("kind".into(), json!(n.kind));
-                data.insert("notification_id".into(), json!(n.id));
-                data.insert("school_id".into(), json!(school_id));
-                PushItem {
-                    user_id: *user_id,
-                    title: n.title.clone(),
-                    body: n.body.clone(),
-                    data,
-                }
-            })
-            .collect(),
-    };
-    sqlx::query(
-        "INSERT INTO outbox_jobs (school_id, kind, payload, created_at, updated_at)
-         VALUES (app_current_school(), $1, $2, now(), now())",
-    )
-    .bind(job_kind::PUSH_NOTIFY)
-    .bind(serde_json::to_value(&payload).map_err(|e| ApiError::Internal(e.into()))?)
-    .execute(&mut **tx)
-    .await?;
-    created
-        .into_iter()
-        .map(|(user_id, n)| {
-            Ok(Event {
-                kind: kind::NOTIFICATION_CREATED,
-                school_id,
-                user_id,
-                data: serde_json::to_value(&n).map_err(|e| ApiError::Internal(e.into()))?,
-            })
-        })
-        .collect()
+    notifications::queue(tx, a.school_id, vec![item]).await
 }
 
 #[cfg(test)]
