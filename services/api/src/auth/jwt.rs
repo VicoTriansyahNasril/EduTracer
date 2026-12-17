@@ -82,17 +82,54 @@ impl JwtKeys {
     }
 }
 
+/// Generates a fresh ES256 (P-256) key pair as PEM strings:
+/// PKCS#8 private key and SPKI public key. Used by tests so no private key
+/// is ever committed.
+pub fn generate_pem_pair() -> anyhow::Result<(String, String)> {
+    use aws_lc_rs::encoding::{AsDer, PublicKeyX509Der};
+    use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair};
+
+    let pair = EcdsaKeyPair::generate(&ECDSA_P256_SHA256_FIXED_SIGNING)
+        .map_err(|_| anyhow::anyhow!("EC key generation failed"))?;
+    let private = pair
+        .to_pkcs8v1()
+        .map_err(|_| anyhow::anyhow!("PKCS#8 encoding failed"))?;
+    let public: PublicKeyX509Der<'static> = pair
+        .public_key()
+        .as_der()
+        .map_err(|_| anyhow::anyhow!("SPKI encoding failed"))?;
+    Ok((
+        pem("PRIVATE KEY", private.as_ref()),
+        pem("PUBLIC KEY", public.as_ref()),
+    ))
+}
+
+fn pem(label: &str, der: &[u8]) -> String {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let b64 = STANDARD.encode(der);
+    let mut out = format!("-----BEGIN {label}-----\n");
+    for chunk in b64.as_bytes().chunks(64) {
+        out.push_str(std::str::from_utf8(chunk).unwrap_or_default());
+        out.push('\n');
+    }
+    out.push_str(&format!("-----END {label}-----\n"));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const PRIVATE: &str = include_str!("../../tests/fixtures/jwt-test-private.pem");
-    const PUBLIC: &str = include_str!("../../tests/fixtures/jwt-test-public.pem");
-    const OTHER_PRIVATE: &str = include_str!("../../tests/fixtures/jwt-other-private.pem");
-    const OTHER_PUBLIC: &str = include_str!("../../tests/fixtures/jwt-other-public.pem");
+    use std::sync::LazyLock;
+
+    static PAIR: LazyLock<(String, String)> = LazyLock::new(|| generate_pem_pair().unwrap());
+
+    fn keys_from(pair: &(String, String)) -> JwtKeys {
+        JwtKeys::from_pem(&pair.0, &pair.1).unwrap()
+    }
 
     fn keys() -> JwtKeys {
-        JwtKeys::from_pem(PRIVATE, PUBLIC).unwrap()
+        keys_from(&PAIR)
     }
 
     #[test]
@@ -137,7 +174,7 @@ mod tests {
 
     #[test]
     fn token_signed_by_other_key_is_rejected() {
-        let other = JwtKeys::from_pem(OTHER_PRIVATE, OTHER_PUBLIC).unwrap();
+        let other = keys_from(&generate_pem_pair().unwrap());
         let token = other
             .issue(Uuid::now_v7(), None, vec![], Duration::from_secs(60))
             .unwrap();
@@ -157,8 +194,8 @@ mod tests {
 
     #[test]
     fn escaped_newlines_in_env_values_are_accepted() {
-        let escaped = PRIVATE.replace('\n', "\\n");
-        let public = PUBLIC.replace('\n', "\\n");
+        let escaped = PAIR.0.replace('\n', "\\n");
+        let public = PAIR.1.replace('\n', "\\n");
         assert!(JwtKeys::from_pem(&escaped, &public).is_ok());
     }
 }

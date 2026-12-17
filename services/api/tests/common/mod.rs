@@ -24,8 +24,6 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-pub const PRIVATE_KEY: &str = include_str!("../fixtures/jwt-test-private.pem");
-pub const PUBLIC_KEY: &str = include_str!("../fixtures/jwt-test-public.pem");
 pub const PASSWORD: &str = "rahasia-123";
 
 pub struct TestEnv {
@@ -51,8 +49,10 @@ impl TestEnv {
             );
             return None;
         };
-        let mut config =
-            Config::with_defaults(api_url, redis_url, PRIVATE_KEY.into(), PUBLIC_KEY.into());
+        let mut config = {
+            let (private, public) = api::auth::jwt::generate_pem_pair().unwrap();
+            Config::with_defaults(api_url, redis_url, private, public)
+        };
         tweak(&mut config);
         let owner = PgPool::connect(&owner_url).await.expect("owner connection");
         let state = AppState::from_config(config).expect("state");

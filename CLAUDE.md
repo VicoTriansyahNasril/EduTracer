@@ -88,8 +88,8 @@ just lint | fmt | gen-api
 - Rust DB-backed tests run only when `TEST_DATABASE_URL`,
   `TEST_API_DATABASE_URL` and `TEST_REDIS_URL` are set (otherwise they print
   "skipped"). `just test-rust` migrates `edutracer_rust_test` first
-  (`just migrate-rust-test`) and sets them. Test JWT keys are committed
-  fixtures in `services/api/tests/fixtures` (test-only).
+  (`just migrate-rust-test`) and sets them. Tests generate their JWT keys
+  at runtime (`api::auth::jwt::generate_pem_pair`); never commit `.pem` files.
 - `just db-roles` creates `app_api` / `edutracer_api` on an existing volume;
   `just gen-jwt-keys` prints a fresh ES256 pair for `.env`.
 - Admin tests use Postgres database `edutracer_test` (created by

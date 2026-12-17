@@ -5,16 +5,19 @@ use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
-const TEST_PRIVATE_KEY: &str = include_str!("fixtures/jwt-test-private.pem");
-const TEST_PUBLIC_KEY: &str = include_str!("fixtures/jwt-test-public.pem");
+/// A fresh ES256 pair per call; no key material lives in the repo.
+fn test_keys() -> (String, String) {
+    api::auth::jwt::generate_pem_pair().unwrap()
+}
 
 /// State pointing at unreachable dependencies (port 1), so no services are needed.
 fn offline_app() -> axum::Router {
+    let (private, public) = test_keys();
     let config = Config::with_defaults(
         "postgres://nobody:nothing@127.0.0.1:1/none".into(),
         "redis://127.0.0.1:1".into(),
-        TEST_PRIVATE_KEY.into(),
-        TEST_PUBLIC_KEY.into(),
+        private,
+        public,
     );
     api::app(AppState::from_config(config).unwrap())
 }
@@ -75,12 +78,8 @@ async fn ready_is_ok_with_real_dependencies() {
         eprintln!("skipped: TEST_DATABASE_URL / TEST_REDIS_URL not set");
         return;
     };
-    let config = Config::with_defaults(
-        db_url,
-        redis_url,
-        TEST_PRIVATE_KEY.into(),
-        TEST_PUBLIC_KEY.into(),
-    );
+    let (private, public) = test_keys();
+    let config = Config::with_defaults(db_url, redis_url, private, public);
     let app = api::app(AppState::from_config(config).unwrap());
 
     let (status, _, body) = get(app, "/ready").await;
