@@ -18,6 +18,8 @@ import '../features/auth/data/token_store.dart';
 import '../features/auth/presentation/auth_cubit.dart';
 import '../features/grades/data/grades_api.dart';
 import '../features/guardians/data/guardians_api.dart';
+import '../features/leave/data/leave_api.dart';
+import '../features/announcements/data/announcements_api.dart';
 import '../features/notifications/data/notifications_api.dart';
 import '../features/notifications/data/push_token_source.dart';
 import '../features/notifications/presentation/notifications_cubit.dart';
@@ -70,6 +72,10 @@ class _EduTracerAppState extends State<EduTracerApp> {
     opener: const LauncherUrlOpener(),
   );
   late final GuardiansApi _guardiansApi = GuardiansApi(widget.api.dio);
+  late final LeaveApi _leaveApi = LeaveApi(widget.api.dio);
+  late final AnnouncementsApi _announcementsApi = AnnouncementsApi(
+    widget.api.dio,
+  );
   late final NotificationsApi _notificationsApi = NotificationsApi(
     widget.api.dio,
   );
@@ -148,6 +154,8 @@ class _EduTracerAppState extends State<EduTracerApp> {
         RepositoryProvider.value(value: _files),
         RepositoryProvider.value(value: _gradesApi),
         RepositoryProvider.value(value: _guardiansApi),
+        RepositoryProvider.value(value: _leaveApi),
+        RepositoryProvider.value(value: _announcementsApi),
         RepositoryProvider.value(value: _notificationsApi),
         RepositoryProvider<RealtimeClient?>.value(value: _realtime),
       ],

@@ -91,6 +91,11 @@ class _Children extends StatelessWidget {
         icon: const Icon(Icons.description_outlined),
         label: const Text('Rapot'),
       ),
+      FilledButton.tonalIcon(
+        onPressed: () => open(Routes.leaveRequests),
+        icon: const Icon(Icons.sick_outlined),
+        label: const Text('Surat izin'),
+      ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

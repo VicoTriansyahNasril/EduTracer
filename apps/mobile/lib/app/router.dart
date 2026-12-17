@@ -22,6 +22,10 @@ import '../features/grades/presentation/gradebook_page.dart';
 import '../features/grades/presentation/my_grades_page.dart';
 import '../features/grades/presentation/report_cards_page.dart';
 import '../features/guardians/presentation/link_child_page.dart';
+import '../features/leave/presentation/leave_detail_page.dart';
+import '../features/leave/presentation/leave_form_page.dart';
+import '../features/leave/presentation/leave_requests_page.dart';
+import '../features/announcements/presentation/announcements_page.dart';
 import '../features/home/presentation/home_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/schedule/presentation/schedule_page.dart';
@@ -47,6 +51,14 @@ abstract final class Routes {
   static const reportCards = '/rapot';
   static const reportCardPattern = '/rapot/:id';
   static const linkChild = '/anak/tautkan';
+  static const leaveRequests = '/izin';
+  static const leaveNew = '/izin/baru';
+  static const leavePattern = '/izin/:id';
+  static const announcements = '/pengumuman';
+  static const announcementPattern = '/pengumuman/:id';
+
+  static String leave(String id) => '/izin/$id';
+  static String announcement(String id) => '/pengumuman/$id';
 
   /// Query parameter selecting a linked child on student pages (parents).
   static const childParam = 'anak';
@@ -226,11 +238,44 @@ GoRouter buildRouter(AuthCubit auth) => GoRouter(
     ),
     GoRoute(path: Routes.linkChild, builder: (_, _) => const LinkChildPage()),
     GoRoute(
+      path: Routes.leaveRequests,
+      builder: (_, state) => LeaveRequestsPage(
+        studentId: _child(state),
+        canSubmit: canSubmitLeave(auth.state, _child(state)),
+      ),
+    ),
+    GoRoute(
+      path: Routes.leaveNew,
+      builder: (_, state) => LeaveFormPage(studentId: _child(state)),
+    ),
+    GoRoute(
+      path: Routes.leavePattern,
+      builder: (_, state) => LeaveDetailPage(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Routes.announcements,
+      builder: (_, _) => const AnnouncementsPage(),
+    ),
+    GoRoute(
+      path: Routes.announcementPattern,
+      builder: (_, state) =>
+          AnnouncementDetailPage(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
       path: Routes.reportCardPattern,
       builder: (_, state) => ReportCardPage(id: state.pathParameters['id']!),
     ),
   ],
 );
+
+/// Students submit for themselves, parents for a selected child.
+bool canSubmitLeave(AuthState state, String? studentId) => switch (state) {
+  Authenticated(:final me) =>
+    studentId != null
+        ? me.roles.contains(SchoolRole.parent)
+        : me.roles.contains(SchoolRole.student),
+  _ => false,
+};
 
 /// The linked child selected by `?anak=` (parents).
 String? _child(GoRouterState state) =>

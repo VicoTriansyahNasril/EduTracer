@@ -152,6 +152,12 @@ class _RoleHome extends StatelessWidget {
         if (role == SchoolRole.teacher) ...[
           const SizedBox(height: 12),
           FilledButton.tonalIcon(
+            onPressed: () => context.push(Routes.leaveRequests),
+            icon: const Icon(Icons.sick_outlined),
+            label: const Text('Surat izin siswa'),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
             onPressed: () => context.push(Routes.assignments(role)),
             icon: const Icon(Icons.assignment_outlined),
             label: const Text('Tugas'),
@@ -194,7 +200,27 @@ class _RoleHome extends StatelessWidget {
             icon: const Icon(Icons.fact_check_outlined),
             label: const Text('Kehadiran saya'),
           ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => context.push(Routes.leaveRequests),
+            icon: const Icon(Icons.sick_outlined),
+            label: const Text('Surat izin'),
+          ),
         ],
+        if (role == SchoolRole.schoolAdmin) ...[
+          const SizedBox(height: 24),
+          FilledButton.tonalIcon(
+            onPressed: () => context.push(Routes.leaveRequests),
+            icon: const Icon(Icons.sick_outlined),
+            label: const Text('Surat izin'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => context.push(Routes.announcements),
+          icon: const Icon(Icons.campaign_outlined),
+          label: const Text('Pengumuman'),
+        ),
       ],
     );
   }

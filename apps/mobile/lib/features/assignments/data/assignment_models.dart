@@ -20,15 +20,17 @@ enum SubmissionStatus {
 /// `attachments.purpose`.
 enum AttachmentPurpose {
   assignment('assignment'),
-  submission('submission');
+  submission('submission'),
+  leaveRequest('leave_request');
 
   const AttachmentPurpose(this.wire);
 
   final String wire;
 
-  static AttachmentPurpose fromWire(Object? value) => value == 'submission'
-      ? AttachmentPurpose.submission
-      : AttachmentPurpose.assignment;
+  static AttachmentPurpose fromWire(Object? value) => values.firstWhere(
+    (p) => p.wire == value,
+    orElse: () => AttachmentPurpose.assignment,
+  );
 }
 
 /// Where a student stands on one assignment (derived, for labels).

@@ -107,7 +107,7 @@ Parent self-service unlink (admins revoke); invites delivered by email/SMS (admi
 
 ### Task 8: Mobile — leave requests and announcements
 
-- [ ] Leave list/form (attachments)/detail with review for teachers; announcements list/detail; home entries; widget + layout tests; commit `feat(mobile): leave requests and announcements`.
+- [x] Leave list/form (attachments)/detail with review for teachers; announcements list/detail; home entries; widget + layout tests; commit `feat(mobile): leave requests and announcements`.
 
 ### Task 9: Docs, E2E, push
 
