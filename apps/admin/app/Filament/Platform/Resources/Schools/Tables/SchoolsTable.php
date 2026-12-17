@@ -13,6 +13,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Validation\ValidationException;
 
 class SchoolsTable
 {
@@ -54,8 +55,15 @@ class SchoolsTable
                     ->minLength(8)->maxLength(255)
                     ->helperText('Wajib untuk email baru. Minimal 8 karakter.'),
             ])
-            ->action(function (School $record, array $data, UpsertMember $upsert) {
-                $upsert->handle($record, $data, SchoolRole::SchoolAdmin);
+            ->action(function (School $record, array $data, UpsertMember $upsert, Action $action) {
+                try {
+                    $upsert->handle($record, $data, SchoolRole::SchoolAdmin);
+                } catch (ValidationException $e) {
+                    Notification::make()->title('Gagal menambahkan admin')
+                        ->body(collect($e->errors())->flatten()->implode(' '))
+                        ->danger()->send();
+                    $action->halt();
+                }
 
                 Notification::make()->title('Admin sekolah ditambahkan')->success()->send();
             });
