@@ -81,6 +81,21 @@ impl FromRequestParts<AppState> for SchoolUser {
     }
 }
 
+/// Client IP as seen through the configured number of trusted proxies.
+#[derive(Debug, Clone, Copy)]
+pub struct ClientIp(pub Option<IpAddr>);
+
+impl FromRequestParts<AppState> for ClientIp {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        Ok(Self(client_ip(parts, state.config.proxy_hops)))
+    }
+}
+
 /// Client IP for rate limiting. With `proxy_hops == 0` the socket address is
 /// used; otherwise the `proxy_hops`-th entry from the right of `X-Forwarded-For`
 /// (entries further left are client-controlled and cannot be trusted).

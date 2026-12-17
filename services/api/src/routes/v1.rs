@@ -11,9 +11,12 @@ pub struct ApiInfo {
     pub version: &'static str,
 }
 
-/// Versioned API root. Feature routers (auth, attendance, ...) are nested here from M1.
+/// Versioned API root; feature routers are nested here.
 pub fn router() -> Router<AppState> {
-    Router::new().route("/", get(info))
+    Router::new()
+        .route("/", get(info))
+        .nest("/auth", super::auth::router())
+        .route("/me", get(super::me::me))
 }
 
 /// Basic information about API v1.
