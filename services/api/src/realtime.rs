@@ -46,6 +46,12 @@ pub mod kind {
     /// The student's report card was published (notification kind, written
     /// by the worker).
     pub const REPORT_CARD_PUBLISHED: &str = "report_card.published";
+    /// A leave request waits for review (homeroom teachers).
+    pub const LEAVE_SUBMITTED: &str = "leave.submitted";
+    /// A leave request was approved or rejected (student and guardians).
+    pub const LEAVE_REVIEWED: &str = "leave.reviewed";
+    /// An announcement was published (stored by Laravel; no realtime event).
+    pub const ANNOUNCEMENT_PUBLISHED: &str = "announcement.published";
 }
 
 type Senders = Mutex<HashMap<Uuid, broadcast::Sender<Arc<str>>>>;

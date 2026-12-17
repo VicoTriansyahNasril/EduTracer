@@ -26,6 +26,7 @@ pub fn router() -> Router<AppState> {
         .merge(super::grades::router())
         .merge(super::report_cards::router())
         .merge(super::guardians::router())
+        .merge(super::leave_requests::router())
         .route("/ws", get(super::ws::ws))
 }
 

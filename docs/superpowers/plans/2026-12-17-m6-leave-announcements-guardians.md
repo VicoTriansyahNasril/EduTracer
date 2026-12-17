@@ -67,33 +67,33 @@ Parent self-service unlink (admins revoke); invites delivered by email/SMS (admi
 - `announcements`: `school_id`, `audience`, `title varchar(200)`, `body text`, `published_at`, `created_by`; index `(school_id, published_at)`.
 - Grants: `guardianships` SELECT/INSERT/UPDATE; `guardian_invites` SELECT/UPDATE; `leave_requests` SELECT/INSERT/UPDATE; `announcements` SELECT.
 
-- [ ] **Step 1: Failing Pest tests** (constraints, uniqueness, RLS isolation dataset, api role write limits). **Step 2: Implement.** **Step 3: Full Pest → PASS.**
-- [ ] **Step 4: Commit** `feat(db): add guardian invite, guardianship, leave request and announcement tables`.
+- [x] **Step 1: Failing Pest tests** (constraints, uniqueness, RLS isolation dataset, api role write limits). **Step 2: Implement.** **Step 3: Full Pest → PASS.**
+- [x] **Step 4: Commit** `feat(db): add guardian invite, guardianship, leave request and announcement tables`.
 
 ### Task 2: Admin — invite codes, guardianships, announcements, leave requests
 
 **Files:** `app/Enums/{GuardianRelationship,LeaveKind,LeaveStatus,AnnouncementAudience}.php`, `app/Models/{GuardianInvite,Guardianship,LeaveRequest,Announcement}.php`, `app/Guardians/InviteCodes.php`, `app/Announcements/AnnouncementPublisher.php`, Filament school resources `Guardianships` (list, revoke, header action "Terbitkan kode undangan"), `Announcements` (CRUD, publish), `LeaveRequests` (read only); tests `InviteCodesTest`, `AnnouncementPublisherTest`, `GuardianPanelTest`.
 
-- [ ] **Step 1: Failing tests** (code format/normalization/hash, one-time display, revoke, publish notifies audience once with one push job, panel pages render and are scoped). **Step 2: Implement.** **Step 3: Pest + Pint → PASS.**
-- [ ] **Step 4: Commit** `feat(admin): issue parent invite codes and publish announcements`.
+- [x] **Step 1: Failing tests** (code format/normalization/hash, one-time display, revoke, publish notifies audience once with one push job, panel pages render and are scoped). **Step 2: Implement.** **Step 3: Pest + Pint → PASS.**
+- [x] **Step 4: Commit** `feat(admin): issue parent invite codes and publish announcements`.
 
 ### Task 3: API — link a child, list children
 
 **Files:** `services/domain/src/lib.rs` (enums), `services/api/src/guardians.rs` (`child_of`, `effective_student`, `children`), `services/api/src/routes/guardians.rs` (`POST /v1/guardianships`, `GET /v1/me/children`), limiter; `tests/guardians.rs`.
 
-- [ ] **Step 1: Failing tests** (valid code links once; wrong/expired/used/revoked/other-school → 400; non-parent 403; relink after revoke; limiter 429; children list). **Step 2: Implement.** **Step 3: Run.** **Step 4: Commit** `feat(api): link children with invite codes`.
+- [x] **Step 1: Failing tests** (valid code links once; wrong/expired/used/revoked/other-school → 400; non-parent 403; relink after revoke; limiter 429; children list). **Step 2: Implement.** **Step 3: Run.** **Step 4: Commit** `feat(api): link children with invite codes`.
 
 ### Task 4: API — parent read access and guardian notifications
 
 **Files:** `routes/{academic,attendance,assignments,grades,report_cards}.rs` (`student_id`), `notifications.rs` (`student_and_guardians`), `attendance/notify.rs`, `assignments/notify.rs`, `routes/grades.rs`, `services/worker/src/report_card.rs`; tests `tests/parent_access.rs`, worker test.
 
-- [ ] **Step 1: Failing tests** (linked parent reads every endpoint for the child; unlinked/revoked 404; staff/student behaviour unchanged; notifications include active guardians only). **Step 2: Implement.** **Step 3: Run.** **Step 4: Commit** `feat(api): let parents follow their children`.
+- [x] **Step 1: Failing tests** (linked parent reads every endpoint for the child; unlinked/revoked 404; staff/student behaviour unchanged; notifications include active guardians only). **Step 2: Implement.** **Step 3: Run.** **Step 4: Commit** `feat(api): let parents follow their children`.
 
 ### Task 5: API — leave requests
 
 **Files:** `routes/leave_requests.rs` (`GET|POST /v1/leave-requests`, `GET /v1/leave-requests/{id}`, `POST /v1/leave-requests/{id}/cancel`, `POST /v1/leave-requests/{id}/review`), `routes/uploads.rs` (purpose), attachment access; `tests/leave_requests.rs`.
 
-- [ ] **Step 1: Failing tests.** **Step 2: Implement.** **Step 3: Run.** **Step 4: Commit** `feat(api): submit and review leave requests`.
+- [x] **Step 1: Failing tests.** **Step 2: Implement.** **Step 3: Run.** **Step 4: Commit** `feat(api): submit and review leave requests`.
 
 ### Task 6: API — announcements
 

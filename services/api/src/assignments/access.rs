@@ -163,15 +163,20 @@ pub struct FileRow {
     pub uploaded_by: Uuid,
     pub assignment_id: Option<Uuid>,
     pub submission_id: Option<Uuid>,
+    pub leave_request_id: Option<Uuid>,
     pub object_key: String,
     pub filename: String,
 }
 
 /// Uploader, anyone who sees the assignment (assignment files), or the
-/// submitting student and staff reviewing it (submission files).
+/// submitting student and staff reviewing it (submission files), or anyone
+/// who sees the leave request (leave request files).
 pub async fn can_download(tx: &mut Tx, me: Uuid, file: &FileRow) -> Result<bool, ApiError> {
     if file.uploaded_by == me {
         return Ok(true);
+    }
+    if let Some(leave_request_id) = file.leave_request_id {
+        return crate::routes::leave_requests::is_visible(tx, me, leave_request_id).await;
     }
     let roles = Roles::load(tx, me).await?;
     if let Some(assignment_id) = file.assignment_id {

@@ -662,7 +662,7 @@
         "tags": [
           "files"
         ],
-        "summary": "A presigned download URL for an attachment the caller may see: their own\nupload, a file of an assignment they can see, or a submission file they\nown or may review.",
+        "summary": "A presigned download URL for an attachment the caller may see: their own\nupload, a file of an assignment they can see, a submission file they\nown or may review, or a file of a leave request they can see.",
         "operationId": "download",
         "parameters": [
           {
@@ -2525,6 +2525,376 @@
         ]
       }
     },
+    "/v1/leave-requests": {
+      "get": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "Leave requests the caller may see, newest first.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LeaveStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "student_id",
+            "in": "path",
+            "description": "Only this student's requests.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Page size (1–100, default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` from the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of leave requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "Submits a leave request for the caller (student) or a linked child (parent).",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLeaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Submitted (pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid-date-range | range-too-long | too-far-in-past | invalid-attachment | too-many-attachments | bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a linked child",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/leave-requests/{id}": {
+      "get": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "One leave request with its attachments.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Leave request id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Leave request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/leave-requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "Cancels a pending request (the requester only).",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Leave request id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | not-requester",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not-pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/leave-requests/{id}/review": {
+      "post": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "Approves or rejects a pending request (school admin or the student's\nhomeroom teacher). Approval marks the student's `absent` records dated\nin the range as `sick` / `excused` (source `system`).",
+        "operationId": "review",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Leave request id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewLeaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Reviewed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequestDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad-request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "school-not-selected | not-a-member | insufficient-role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not-pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "tags": [
@@ -4107,6 +4477,49 @@
           }
         }
       },
+      "CreateLeaveRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "starts_on",
+          "ends_on",
+          "reason"
+        ],
+        "properties": {
+          "attachment_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The caller's unattached uploads with purpose `leave_request`; at most 5."
+          },
+          "ends_on": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive; at most 30 days after `starts_on` counting both ends."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LeaveKind"
+          },
+          "reason": {
+            "type": "string",
+            "description": "1–2000 characters."
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "student_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The child (parents). Students omit it (or send their own id)."
+          }
+        }
+      },
       "DevicePlatform": {
         "type": "string",
         "description": "`device_tokens.platform`.",
@@ -4308,6 +4721,174 @@
             "type": "string"
           }
         }
+      },
+      "LeaveKind": {
+        "type": "string",
+        "description": "`leave_requests.kind`: Sakit, Izin, Lainnya.",
+        "enum": [
+          "sick",
+          "excused",
+          "other"
+        ]
+      },
+      "LeaveRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "student",
+          "kind",
+          "starts_on",
+          "ends_on",
+          "days",
+          "reason",
+          "status",
+          "created_at",
+          "attachment_count",
+          "can_cancel",
+          "can_review"
+        ],
+        "properties": {
+          "attachment_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "can_cancel": {
+            "type": "boolean",
+            "description": "The caller requested it and it is still pending."
+          },
+          "can_review": {
+            "type": "boolean",
+            "description": "The caller may approve or reject it (pending only)."
+          },
+          "class": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClassRef",
+                "description": "The student's class in the active academic year."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Days in the range (inclusive)."
+          },
+          "ends_on": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LeaveKind"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requested_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef",
+                "description": "The student or a guardian; `null` if that account was deleted."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "reviewed_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LeaveStatus"
+          },
+          "student": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        }
+      },
+      "LeaveRequestDetail": {
+        "type": "object",
+        "required": [
+          "request",
+          "attachments"
+        ],
+        "properties": {
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
+          },
+          "request": {
+            "$ref": "#/components/schemas/LeaveRequest"
+          }
+        }
+      },
+      "LeaveRequestPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveRequest"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "LeaveStatus": {
+        "type": "string",
+        "description": "`leave_requests.status`.",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "cancelled"
+        ]
       },
       "LinkChildRequest": {
         "type": "object",
@@ -5113,6 +5694,25 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "ReviewLeaveRequest": {
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/LeaveStatus",
+            "description": "`approved` or `rejected`."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 2000 characters."
           }
         }
       },
@@ -5977,7 +6577,7 @@
           },
           "purpose": {
             "$ref": "#/components/schemas/AttachmentPurpose",
-            "description": "`assignment` (teachers, school admins) or `submission` (students)."
+            "description": "`assignment` (teachers, school admins), `submission` (students) or\n`leave_request` (students, parents)."
           },
           "size_bytes": {
             "type": "integer",
@@ -6078,6 +6678,10 @@
     {
       "name": "guardians",
       "description": "Parents linking children with invite codes"
+    },
+    {
+      "name": "leave",
+      "description": "Leave requests (surat izin): submit, review, cancel"
     },
     {
       "name": "files",

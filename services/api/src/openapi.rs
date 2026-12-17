@@ -5,8 +5,8 @@ use crate::auth::session::{Membership, TokenResponse};
 use crate::error::Problem;
 use crate::notifications::Notification;
 use crate::routes::{
-    academic, assignments, attendance, auth, grades, guardians, health, me, notifications,
-    report_cards, school, uploads, v1, ws,
+    academic, assignments, attendance, auth, grades, guardians, health, leave_requests, me,
+    notifications, report_cards, school, uploads, v1, ws,
 };
 use crate::storage::PresignedRequest;
 
@@ -33,6 +33,8 @@ use crate::storage::PresignedRequest;
         grades::delete_item, grades::save_grades, grades::sync_item, grades::my_grades,
         report_cards::list, report_cards::detail, report_cards::download,
         guardians::link_child, guardians::my_children,
+        leave_requests::create, leave_requests::list, leave_requests::detail,
+        leave_requests::cancel, leave_requests::review,
     ),
     components(schemas(
         health::Health, health::Readiness, v1::ApiInfo, Problem,
@@ -64,6 +66,9 @@ use crate::storage::PresignedRequest;
         report_cards::ReportCard, domain::ReportCardStatus, domain::report_card::Snapshot,
         domain::report_card::SubjectScore, domain::report_card::AttendanceCounts,
         guardians::Child, guardians::LinkChildRequest, domain::GuardianRelationship,
+        leave_requests::LeaveRequest, leave_requests::LeaveRequestDetail,
+        leave_requests::LeaveRequestPage, leave_requests::CreateLeaveRequest,
+        leave_requests::ReviewLeaveRequest, domain::LeaveKind, domain::LeaveStatus,
     )),
     modifiers(&BearerAuth),
     tags(
@@ -77,6 +82,7 @@ use crate::storage::PresignedRequest;
         (name = "assignments", description = "Assignments, submissions and grading"),
         (name = "grades", description = "Grade items, score entry, students' grades and report cards"),
         (name = "guardians", description = "Parents linking children with invite codes"),
+        (name = "leave", description = "Leave requests (surat izin): submit, review, cancel"),
         (name = "files", description = "Attachment uploads and downloads via presigned object-storage URLs"),
     )
 )]

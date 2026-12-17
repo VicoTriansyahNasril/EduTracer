@@ -5,6 +5,7 @@ pub mod auth;
 pub mod grades;
 pub mod guardians;
 pub mod health;
+pub mod leave_requests;
 pub mod me;
 pub mod notifications;
 pub mod report_cards;

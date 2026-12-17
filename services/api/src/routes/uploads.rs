@@ -75,7 +75,8 @@ pub const ATTACHMENT_COLUMNS: &str =
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct UploadRequest {
-    /// `assignment` (teachers, school admins) or `submission` (students).
+    /// `assignment` (teachers, school admins), `submission` (students) or
+    /// `leave_request` (students, parents).
     pub purpose: AttachmentPurpose,
     /// Display name; path components are dropped.
     pub filename: String,
@@ -172,8 +173,8 @@ pub async fn create_upload(
 }
 
 /// A presigned download URL for an attachment the caller may see: their own
-/// upload, a file of an assignment they can see, or a submission file they
-/// own or may review.
+/// upload, a file of an assignment they can see, a submission file they
+/// own or may review, or a file of a leave request they can see.
 #[utoipa::path(get, path = "/v1/attachments/{id}/download", tag = "files",
     security(("bearer" = [])),
     params(("id" = Uuid, Path, description = "Attachment id")),
@@ -190,7 +191,7 @@ pub async fn download(
 ) -> Result<Json<PresignedRequest>, ApiError> {
     let mut tx = db::scoped(&state.db, Some(user.user_id), Some(user.school_id)).await?;
     let file: access::FileRow = sqlx::query_as(
-        "SELECT id, uploaded_by, assignment_id, submission_id, object_key, filename
+        "SELECT id, uploaded_by, assignment_id, submission_id, leave_request_id, object_key, filename
          FROM attachments WHERE id = $1",
     )
     .bind(id)
