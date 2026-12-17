@@ -11,23 +11,42 @@ Laravel 11 v1 that had no tenancy and many unauthenticated endpoints.
 Design doc (source of truth for scope and milestones):
 `docs/superpowers/specs/2026-12-17-edutracer-design.md`.
 
-Current milestone: **M0 Fondasi done** (scaffold, compose, health, CI). Next: M1
-(tenancy, auth, RLS, school panel, user import).
+Current milestone: **M1 Tenancy & akun done** (DB roles + RLS, JWT auth with
+refresh rotation, platform and school panels, CSV member import, mobile login /
+school picker / role homes). Plan: `docs/superpowers/plans/2026-12-17-m1-tenancy-auth.md`.
+Next: M2 per the design doc.
 
 ## Architecture
 - `apps/mobile` — Flutter 3.47, flutter_bloc + go_router + dio. Feature-first:
   `lib/features/<feature>/{data,presentation}`; `lib/core` for config/network.
-  Talks **only** to `services/api`.
+  Talks **only** to `services/api`. `ApiClient.dio` carries `AuthInterceptor`
+  (bearer + single-flight refresh on 401); `ApiClient.plain` has no
+  interceptors and is used by `AuthApi` and for retries. `AuthCubit` state
+  drives go_router redirects (`app/router.dart::redirectFor`). Tokens live in
+  `SecureTokenStore` (flutter_secure_storage).
 - `services/` — Cargo workspace (Rust 1.100, edition 2024):
   - `api`: Axum 0.8, SQLx 0.9 (Postgres), redis, utoipa, tower-http.
     `lib.rs::app()` builds the router (used by `main` and tests).
     `/health` (liveness), `/ready` (DB + Redis), `/v1/*`, `/openapi.json`.
+    Auth: `POST /v1/auth/{login,refresh,switch-school,logout}`, `GET /v1/me`;
+    ES256 access JWT (15 min; claims `sub`, `sid`, `roles`), opaque refresh
+    token (30 days, SHA-256 stored, rotated per family; reuse revokes the
+    family). Login rate limit in Redis per IP+email (fails open).
+    Handlers get `AuthUser` / `SchoolUser` extractors and run queries through
+    `db::scoped(pool, user, school)`, which opens a transaction and sets
+    `app.user_id` / `app.school_id` (`set_config(..., true)` = SET LOCAL).
   - `worker`: drains `outbox_jobs` (`FOR UPDATE SKIP LOCKED`, LISTEN/NOTIFY on
     channel `outbox_jobs`, exponential backoff, `dead` after max attempts).
     Job handlers are registered in `worker/src/outbox.rs::handle`.
   - `domain`: shared enums/constants mirroring DB CHECK constraints.
 - `apps/admin` — Laravel 13 + Filament 5 on FrankenPHP (PHP 8.5). Serves only
-  the admin panels (`/admin`). Never serves mobile traffic.
+  the admin panels; never mobile traffic. `/platform` (users with
+  `is_platform_admin`): schools CRUD + first school admin. `/admin/{school}`
+  (Filament tenancy, tenant = School by slug; active school_admin members):
+  members, deactivate/activate, CSV import (`MemberImporter`). Member
+  creation goes through `App\Actions\UpsertMember` (never modifies an
+  existing account). `AuditObserver` writes `audit_logs` for authenticated
+  changes to schools, memberships and users.
 - Data: PostgreSQL 18 (UUIDv7 PKs via `uuidv7()`, `timestamptz`), Redis 8
   (cache, sessions, rate limit, WS pub/sub), S3-compatible storage (RustFS
   locally). Files are uploaded via presigned URLs, never stored on API servers.
@@ -39,6 +58,13 @@ Current milestone: **M0 Fondasi done** (scaffold, compose, health, CI). Next: M1
   never runs migrations. When adding a CHECK-constrained value, update
   `services/domain` and the PHP enum (`app/Enums`) in the same change.
 - Passwords: Argon2id PHC strings (PHP `argon2id` driver ⇄ Rust `argon2`).
+- DB roles: the owner role (Laravel, worker, migrations) bypasses RLS because
+  RLS is enabled but not FORCEd. The API connects as `edutracer_api`
+  (`NOBYPASSRLS`, member of the NOLOGIN group `app_api` that holds all grants
+  and policies). New tenant tables: add `school_id`, ENABLE RLS, grant to
+  `app_api` and add a policy on `app_current_school()` in the same migration.
+  `app_api` cannot read `users.password`; login uses the SECURITY DEFINER
+  `auth_find_user()`.
 - API: versioned under `/v1`; errors are RFC 9457 `application/problem+json`;
   every handler documented with `#[utoipa::path]`; regenerate
   `contracts/openapi.json` with `just gen-api` (a test fails if stale).
@@ -59,8 +85,13 @@ just dev-api | dev-worker | dev-admin | dev-mobile
 just test                 # rust + admin (Pest, needs `just up`) + flutter
 just lint | fmt | gen-api
 ```
-- Rust DB-backed tests run only when `TEST_DATABASE_URL` / `TEST_REDIS_URL`
-  are set (otherwise they print "skipped").
+- Rust DB-backed tests run only when `TEST_DATABASE_URL`,
+  `TEST_API_DATABASE_URL` and `TEST_REDIS_URL` are set (otherwise they print
+  "skipped"). `just test-rust` migrates `edutracer_rust_test` first
+  (`just migrate-rust-test`) and sets them. Test JWT keys are committed
+  fixtures in `services/api/tests/fixtures` (test-only).
+- `just db-roles` creates `app_api` / `edutracer_api` on an existing volume;
+  `just gen-jwt-keys` prints a fresh ES256 pair for `.env`.
 - Admin tests use Postgres database `edutracer_test` (created by
   `infra/postgres/init`), forced in `phpunit.xml`.
 - Local PHP may be old: run PHP/composer/artisan only inside the admin
@@ -72,7 +103,12 @@ just lint | fmt | gen-api
 - **Tenancy**: every school-owned table has `school_id`. From M1 the API sets
   `SET LOCAL app.school_id` per transaction and Postgres Row-Level Security
   enforces isolation; the API must connect as a non-owner role so RLS applies.
-  Any query that can cross schools is a security bug.
+  Any query that can cross schools is a security bug. Role checks re-read
+  memberships from the DB (JWT `roles` is a hint), so deactivation applies
+  immediately. `tests/isolation.rs` and `tests/Feature/RowLevelSecurityTest.php`
+  guard this.
+- Auth: refresh-token reuse detection, the login limiter and `PROXY_HOPS`
+  (how many trusted proxies precede the API for X-Forwarded-For).
 - Shared `users` table between Laravel and Rust — keep hashing and column
   semantics in sync.
 - `outbox_jobs` trigger/function (`outbox_jobs_notify`) — the worker relies on
