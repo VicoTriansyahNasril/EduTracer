@@ -163,6 +163,14 @@ impl S3Presigner {
     }
 }
 
+impl S3Presigner {
+    /// Deletion of `key` (used by the worker's cleanup; S3 answers `204`
+    /// whether or not the object exists).
+    pub fn presign_delete(&self, key: &str, ttl: Duration, now: DateTime<Utc>) -> PresignedRequest {
+        self.presign("DELETE", key, vec![], vec![], ttl, now)
+    }
+}
+
 impl ObjectStore for S3Presigner {
     fn presign_put(
         &self,

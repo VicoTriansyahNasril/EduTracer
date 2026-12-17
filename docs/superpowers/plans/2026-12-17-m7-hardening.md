@@ -64,8 +64,8 @@ Real FCM sender and Firebase app config; production S3 and bucket lifecycle poli
 
 **Files:** `services/worker/src/storage.rs` (`delete`), `services/worker/src/maintenance.rs`, `services/worker/src/main.rs` (loop + env), `services/worker/tests/maintenance.rs`.
 
-- [ ] **Step 1: Failing tests**: queue drained with `MemoryWriter` (missing object = success, transient failure keeps the row with `attempts`/`last_error`), unattached upload older than the limit removed and its object deleted while attached/new uploads stay, retention purges only old rows, advisory lock lets one runner win.
-- [ ] **Step 2: Implement.** **Step 3: cargo test (DB) + clippy.** **Step 4: Commit** `feat(worker): clean up orphaned objects and purge old rows`.
+- [x] **Step 1: Failing tests**: queue drained with `MemoryWriter` (missing object = success, transient failure keeps the row with `attempts`/`last_error`), unattached upload older than the limit removed and its object deleted while attached/new uploads stay, retention purges only old rows, advisory lock lets one runner win.
+- [x] **Step 2: Implement.** **Step 3: cargo test (DB) + clippy.** **Step 4: Commit** `feat(worker): clean up orphaned objects and purge old rows`.
 
 ### Task 3: Worker — due-date reminders
 

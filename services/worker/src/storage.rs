@@ -27,24 +27,38 @@ pub enum WriteError {
 
 pub type WriteFuture<'a> = Pin<Box<dyn Future<Output = Result<(), WriteError>> + Send + 'a>>;
 
-/// Stores objects (S3-compatible storage in production).
+/// Stores and removes objects (S3-compatible storage in production).
 pub trait ObjectWriter: Send + Sync {
     fn put<'a>(&'a self, key: &'a str, content_type: &'a str, bytes: Vec<u8>) -> WriteFuture<'a>;
+
+    /// Removes `key`; a missing object is not an error.
+    fn delete<'a>(&'a self, key: &'a str) -> WriteFuture<'a>;
+}
+
+fn classify(status: reqwest::StatusCode) -> Result<(), WriteError> {
+    if status.is_success() {
+        Ok(())
+    } else if status.is_server_error() || status.as_u16() == 429 {
+        Err(WriteError::Transient(format!("store answered {status}")))
+    } else {
+        Err(WriteError::Permanent(format!("store answered {status}")))
+    }
 }
 
 /// Used when no storage is configured.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct DisabledWriter;
 
+const NOT_CONFIGURED: &str = "object storage is not configured (set S3_ENDPOINT or \
+     S3_INTERNAL_ENDPOINT, S3_ACCESS_KEY and S3_SECRET_KEY)";
+
 impl ObjectWriter for DisabledWriter {
     fn put<'a>(&'a self, _: &'a str, _: &'a str, _: Vec<u8>) -> WriteFuture<'a> {
-        Box::pin(async {
-            Err(WriteError::Permanent(
-                "object storage is not configured (set S3_ENDPOINT or S3_INTERNAL_ENDPOINT, \
-                 S3_ACCESS_KEY and S3_SECRET_KEY)"
-                    .into(),
-            ))
-        })
+        Box::pin(async { Err(WriteError::Permanent(NOT_CONFIGURED.into())) })
+    }
+
+    fn delete<'a>(&'a self, _: &'a str) -> WriteFuture<'a> {
+        Box::pin(async { Err(WriteError::Permanent(NOT_CONFIGURED.into())) })
     }
 }
 
@@ -88,14 +102,25 @@ impl ObjectWriter for S3Writer {
                 .send()
                 .await
                 .map_err(|e| WriteError::Transient(e.without_url().to_string()))?;
-            let status = res.status();
-            if status.is_success() {
-                Ok(())
-            } else if status.is_server_error() || status.as_u16() == 429 {
-                Err(WriteError::Transient(format!("store answered {status}")))
-            } else {
-                Err(WriteError::Permanent(format!("store answered {status}")))
+            classify(res.status())
+        })
+    }
+
+    fn delete<'a>(&'a self, key: &'a str) -> WriteFuture<'a> {
+        Box::pin(async move {
+            let req = self
+                .presigner
+                .presign_delete(key, Duration::from_secs(300), Utc::now());
+            let res = self
+                .http
+                .delete(&req.url)
+                .send()
+                .await
+                .map_err(|e| WriteError::Transient(e.without_url().to_string()))?;
+            if res.status() == reqwest::StatusCode::NOT_FOUND {
+                return Ok(());
             }
+            classify(res.status())
         })
     }
 }
@@ -105,6 +130,8 @@ impl ObjectWriter for S3Writer {
 pub struct MemoryWriter {
     pub objects: Mutex<HashMap<String, (String, Vec<u8>)>>,
     pub fail_with: Mutex<Option<WriteError>>,
+    /// Keys passed to `delete`, in order.
+    pub deleted: Mutex<Vec<String>>,
 }
 
 impl ObjectWriter for MemoryWriter {
@@ -117,6 +144,17 @@ impl ObjectWriter for MemoryWriter {
                 .lock()
                 .expect("lock")
                 .insert(key.to_owned(), (content_type.to_owned(), bytes));
+            Ok(())
+        })
+    }
+
+    fn delete<'a>(&'a self, key: &'a str) -> WriteFuture<'a> {
+        Box::pin(async move {
+            if let Some(err) = self.fail_with.lock().expect("lock").clone() {
+                return Err(err);
+            }
+            self.objects.lock().expect("lock").remove(key);
+            self.deleted.lock().expect("lock").push(key.to_owned());
             Ok(())
         })
     }

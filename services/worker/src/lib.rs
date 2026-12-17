@@ -4,6 +4,7 @@
 //! as their data change. Workers claim due rows with `FOR UPDATE SKIP LOCKED`,
 //! so any number of worker instances can run side by side without double work.
 
+pub mod maintenance;
 pub mod outbox;
 pub mod pdf;
 pub mod push;
